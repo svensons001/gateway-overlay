@@ -18,8 +18,8 @@ function readConfig() {
   catch { return { mode: "direct", directUrl: "http://127.0.0.1:18789", sshTarget: "", sshPort: 22, remoteHost: "127.0.0.1", gatewayPort: 18789, localPort: 18789 }; }
 }
 
-function saveConfig(config) {
-  const safe = {
+function normalizeConfig(config) {
+  return {
     mode: config.mode === "ssh" ? "ssh" : "direct",
     directUrl: String(config.directUrl || "").trim(),
     sshTarget: String(config.sshTarget || "").trim(),
@@ -28,9 +28,11 @@ function saveConfig(config) {
     gatewayPort: Number(config.gatewayPort) || 18789,
     localPort: Number(config.localPort) || 18789
   };
+}
+
+function saveConfig(config) {
   fs.mkdirSync(app.getPath("userData"), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(configFile(), JSON.stringify(safe, null, 2), { mode: 0o600 });
-  return safe;
+  fs.writeFileSync(configFile(), JSON.stringify(config, null, 2), { mode: 0o600 });
 }
 
 function setupMenu() {
@@ -88,10 +90,13 @@ function validate(config) {
     let parsed;
     try { parsed = new URL(config.directUrl); } catch { throw new Error("Bitte eine gültige Gateway-URL eingeben, z. B. http://192.168.1.33:18789."); }
     if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Nur HTTP- oder HTTPS-Gateway-Adressen werden unterstützt.");
+    if (parsed.username || parsed.password || [...parsed.searchParams.keys()].some(key => /token|auth|secret|pass|key/i.test(key))) {
+      throw new Error("Bitte keine Zugangsdaten oder Tokens in der URL verwenden. Die Control UI übernimmt die Anmeldung.");
+    }
     return;
   }
-  if (!config.sshTarget || !/^[A-Za-z0-9_.@:-]+$/.test(config.sshTarget)) throw new Error("SSH-Ziel fehlt oder enthält nicht unterstützte Zeichen. Nutze z. B. brain@server oder einen SSH-Alias.");
-  if (!/^[A-Za-z0-9_.:-]+$/.test(config.remoteHost)) throw new Error("Das entfernte Ziel muss ein Hostname oder eine IP sein.");
+  if (!config.sshTarget || config.sshTarget.startsWith("-") || !/^[A-Za-z0-9_.@-]+$/.test(config.sshTarget)) throw new Error("SSH-Ziel fehlt oder enthält nicht unterstützte Zeichen. Nutze z. B. brain@server oder einen SSH-Alias.");
+  if (!/^[A-Za-z0-9_.-]+$/.test(config.remoteHost)) throw new Error("Das entfernte Ziel muss ein Hostname oder eine IPv4-Adresse sein.");
   for (const key of ["sshPort", "gatewayPort", "localPort"]) if (!validPort(config[key])) throw new Error("SSH- und Gateway-Ports müssen zwischen 1 und 65535 liegen.");
 }
 
@@ -146,8 +151,9 @@ ipcMain.handle("connection:get", event => {
 
 ipcMain.handle("connection:connect", async (event, input) => {
   if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");
-  const config = saveConfig(input || {});
+  const config = normalizeConfig(input || {});
   validate(config);
+  saveConfig(config);
   if (config.mode === "ssh") {
     await startTunnel(config);
     openGateway(`http://127.0.0.1:${config.localPort}`);
