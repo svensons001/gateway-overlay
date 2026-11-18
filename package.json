@@ -1,6 +1,6 @@
 {
   "name": "clowy-gateway-desktop",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A small Linux desktop window for an OpenClaw Gateway, with optional SSH forwarding.",
   "main": "src/main.js",
   "author": "Clowy von OpenClaw",
@@ -19,7 +19,7 @@
     "productName": "Clowy Gateway",
     "publish": [],
     "directories": {
-      "output": "../../artifacts/clowy-gateway-desktop/0.4.0"
+      "output": "../../artifacts/clowy-gateway-desktop/0.5.0"
     },
     "files": [
       "src/**/*",

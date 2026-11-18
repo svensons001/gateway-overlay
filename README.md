@@ -11,7 +11,7 @@ npm install
 npm run dist:appimage
 ```
 
-The AppImage is written to `../../artifacts/clowy-gateway-desktop/0.4.0/` relative to this project.
+The AppImage is written to `../../artifacts/clowy-gateway-desktop/0.5.0/` relative to this project.
 
 ## Connect directly
 
@@ -27,7 +27,7 @@ On first connection, the app displays the server host-key SHA-256 fingerprint. C
 
 The local forward binds only to `127.0.0.1`. Closing the Gateway window closes the tunnel. The built-in SSH transport does not read OpenSSH host aliases from `~/.ssh/config`; enter the server host and user separately.
 
-After the Gateway page opens, a small **Zum Chat-Frontend** button is available inside the page. It navigates to the Control UI's `/chat` route (also preserving a configured base path). It does not skip Gateway authentication or device pairing; complete those through the normal Control UI flow.
+After the Gateway window opens, a **Zur Direktverbindung** button brings the app's connection dialog to the foreground and selects **Direkt**. The SSH tunnel remains active until a new direct connection is submitted or the Gateway window closes.
 
 ## Authentication and data
 

@@ -14,7 +14,6 @@ const pendingHostKeyConfirmations = new Map();
 const setupFile = path.join(__dirname, "setup.html");
 const preloadFile = path.join(__dirname, "preload.js");
 const gatewayPreloadFile = path.join(__dirname, "gateway-preload.js");
-let gatewayBaseUrl = "";
 const configFile = () => path.join(app.getPath("userData"), "connection.json");
 const knownHostsFile = () => path.join(app.getPath("userData"), "known-hosts.json");
 
@@ -90,20 +89,32 @@ function setupMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function openSetup() {
-  if (setupWindow && !setupWindow.isDestroyed()) { setupWindow.focus(); return; }
+function openSetup(mode) {
+  const selectMode = () => {
+    if (mode && setupWindow && !setupWindow.isDestroyed()) {
+      setupWindow.webContents.send("connection:select-mode", mode);
+    }
+  };
+  if (setupWindow && !setupWindow.isDestroyed()) {
+    if (setupWindow.isMinimized()) setupWindow.restore();
+    setupWindow.show();
+    setupWindow.focus();
+    if (setupWindow.webContents.isLoading()) setupWindow.webContents.once("did-finish-load", selectMode);
+    else selectMode();
+    return;
+  }
   setupWindow = new BrowserWindow({
     width: 760, height: 900, minWidth: 560, minHeight: 680,
     title: "Clowy Gateway verbinden",
     backgroundColor: "#10151d",
     webPreferences: { preload: preloadFile, contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  if (mode) setupWindow.webContents.once("did-finish-load", selectMode);
   setupWindow.loadFile(setupFile);
   setupWindow.on("closed", () => { setupWindow = null; });
 }
 
 function openGateway(url) {
-  gatewayBaseUrl = url;
   if (gatewayWindow && !gatewayWindow.isDestroyed()) {
     gatewayWindow.loadURL(url);
     gatewayWindow.focus();
@@ -122,7 +133,7 @@ function openGateway(url) {
   gatewayWindow.webContents.on("did-finish-load", () => {
     if (!gatewayWindow || gatewayWindow.isDestroyed()) return;
     gatewayWindow.webContents.insertCSS(`
-      #clowy-chat-frontend-button {
+      #clowy-direct-connection-button {
         position: fixed !important;
         right: 20px !important;
         bottom: 20px !important;
@@ -136,8 +147,8 @@ function openGateway(url) {
         font: 600 14px/1.2 system-ui, sans-serif !important;
         cursor: pointer !important;
       }
-      #clowy-chat-frontend-button:hover { background: #5948ea !important; }
-      #clowy-chat-frontend-button:focus-visible { outline: 3px solid #b9b2ff !important; outline-offset: 3px !important; }
+      #clowy-direct-connection-button:hover { background: #5948ea !important; }
+      #clowy-direct-connection-button:focus-visible { outline: 3px solid #b9b2ff !important; outline-offset: 3px !important; }
     `).catch(() => {});
   });
   gatewayWindow.loadURL(url);
@@ -331,18 +342,9 @@ function startTunnel(config, password, webContents) {
   });
 }
 
-ipcMain.on("gateway:open-chat-frontend", event => {
+ipcMain.on("gateway:open-direct-setup", event => {
   if (!gatewayWindow || gatewayWindow.isDestroyed() || event.sender !== gatewayWindow.webContents) return;
-  try {
-    const base = new URL(gatewayBaseUrl);
-    base.pathname = base.pathname.endsWith("/") ? base.pathname : base.pathname + "/";
-    base.search = "";
-    base.hash = "";
-    const chatUrl = new URL("chat", base);
-    gatewayWindow.loadURL(chatUrl.toString());
-  } catch {
-    // Ignore malformed or stale navigation requests; configured URLs are validated before use.
-  }
+  openSetup("direct");
 });
 
 ipcMain.handle("connection:get", event => {
