@@ -1,11 +1,11 @@
 {
   "name": "clowy-gateway-desktop",
-  "version": "0.8.0",
-  "description": "A small Linux desktop window for an OpenClaw Gateway, with optional SSH forwarding.",
+  "version": "0.8.1",
+  "description": "OpenClaw Gateway Chat desktop app for Linux, with optional SSH forwarding.",
   "main": "src/main.js",
   "author": "Clowy von OpenClaw",
   "license": "MIT",
-  "desktopName": "openclaw-gateway",
+  "desktopName": "openclaw-gateway-chat",
   "scripts": {
     "start": "electron .",
     "dist:appimage": "electron-builder --linux AppImage --publish never"
@@ -16,10 +16,10 @@
   },
   "build": {
     "appId": "de.sven79.clowy-gateway-desktop",
-    "productName": "OpenClaw Gateway",
+    "productName": "OpenClaw Gateway Chat",
     "publish": [],
     "directories": {
-      "output": "../../artifacts/clowy-gateway-desktop/0.8.0"
+      "output": "../../artifacts/clowy-gateway-desktop/0.8.1"
     },
     "files": [
       "src/**/*",
@@ -32,7 +32,7 @@
       "category": "Network;WebBrowser;",
       "icon": "assets/clowy-icon.png",
       "syncDesktopName": true,
-      "artifactName": "OpenClaw-Gateway-${version}-${arch}.AppImage"
+      "artifactName": "OpenClaw-Gateway-Chat-${version}-${arch}.AppImage"
     }
   },
   "dependencies": {

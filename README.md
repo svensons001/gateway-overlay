@@ -1,4 +1,4 @@
-# OpenClaw Gateway
+# OpenClaw Gateway Chat
 
 A small Linux desktop wrapper for the existing OpenClaw Control UI. It supports a direct Gateway URL or an SSH tunnel, without an OpenClaw plugin or relay. The SSH tunnel starts only after you submit a connection and ends when its Gateway window closes or the app quits. It never asks for or stores a Gateway token.
 
@@ -11,7 +11,7 @@ npm install
 npm run dist:appimage
 ```
 
-The AppImage is written to `../../artifacts/clowy-gateway-desktop/0.8.0/` relative to this project.
+The AppImage is named `OpenClaw-Gateway-Chat-0.8.1-x86_64.AppImage` and is written to `../../artifacts/clowy-gateway-desktop/0.8.1/` relative to this project.
 
 ## Connect directly
 

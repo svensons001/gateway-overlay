@@ -74,7 +74,7 @@ function saveKnownHost(hostId, fingerprint) {
 
 function setupMenu() {
   const template = [
-    { label: "OpenClaw Gateway", submenu: [
+    { label: "OpenClaw Gateway Chat", submenu: [
       { label: "Verbindung konfigurieren…", click: openSetup },
       { type: "separator" },
       { role: "quit" }
@@ -97,7 +97,7 @@ function openSetup() {
   }
   setupWindow = new BrowserWindow({
     width: 760, height: 900, minWidth: 560, minHeight: 680,
-    title: "OpenClaw Gateway verbinden",
+    title: "OpenClaw Gateway Chat verbinden",
     backgroundColor: "#10151d",
     webPreferences: { preload: preloadFile, contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -113,7 +113,7 @@ function openGateway(url) {
   }
   gatewayWindow = new BrowserWindow({
     width: 1440, height: 960, minWidth: 900, minHeight: 650,
-    title: "OpenClaw Gateway",
+    title: "OpenClaw Gateway Chat",
     backgroundColor: "#10151d",
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
