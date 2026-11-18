@@ -19,7 +19,7 @@ function assign(id, value) {
 
 window.clowyDesktop.getConfig().then(config => {
   setMode(config.mode || "direct");
-  assign("directUrl", config.directUrl || "http://127.0.0.1:18789");
+  assign("directUrl", config.directUrl || "http://192.168.1.33:18789");
   assign("sshTarget", config.sshTarget);
   assign("sshPort", config.sshPort || 22);
   assign("remoteHost", config.remoteHost || "127.0.0.1");

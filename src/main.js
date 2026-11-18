@@ -15,7 +15,7 @@ const configFile = () => path.join(app.getPath("userData"), "connection.json");
 
 function readConfig() {
   try { return JSON.parse(fs.readFileSync(configFile(), "utf8")); }
-  catch { return { mode: "direct", directUrl: "http://127.0.0.1:18789", sshTarget: "", sshPort: 22, remoteHost: "127.0.0.1", gatewayPort: 18789, localPort: 18789 }; }
+  catch { return { mode: "direct", directUrl: "http://192.168.1.33:18789", sshTarget: "", sshPort: 22, remoteHost: "127.0.0.1", gatewayPort: 18789, localPort: 18789 }; }
 }
 
 function normalizeConfig(config) {
