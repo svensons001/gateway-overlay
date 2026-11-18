@@ -343,7 +343,7 @@ ipcMain.on("gateway:open-main-chat", event => {
     base.pathname = base.pathname.endsWith("/") ? base.pathname : base.pathname + "/";
     base.search = "";
     base.hash = "";
-    gatewayWindow.loadURL(new URL("chat", base).toString());
+    gatewayWindow.loadURL(new URL("chat/main", base).toString());
   } catch {
     // Ignore malformed or stale navigation requests; the connection URL was validated before use.
   }
