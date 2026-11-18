@@ -11,7 +11,7 @@ npm install
 npm run dist:appimage
 ```
 
-The AppImage is written to `../../artifacts/clowy-gateway-desktop/0.3.0/` relative to this project.
+The AppImage is written to `../../artifacts/clowy-gateway-desktop/0.4.0/` relative to this project.
 
 ## Connect directly
 
@@ -26,6 +26,8 @@ An optional SSH account password can be entered for that connection attempt. It 
 On first connection, the app displays the server host-key SHA-256 fingerprint. Compare it with a trusted source before ticking the confirmation box. The accepted fingerprint is stored locally per SSH host and port; a changed fingerprint requires another explicit review and confirmation. The host-key confirmation is distinct from authorizing a client public key in the SSH server's `authorized_keys`.
 
 The local forward binds only to `127.0.0.1`. Closing the Gateway window closes the tunnel. The built-in SSH transport does not read OpenSSH host aliases from `~/.ssh/config`; enter the server host and user separately.
+
+After the Gateway page opens, a small **Zum Chat-Frontend** button is available inside the page. It navigates to the Control UI's `/chat` route (also preserving a configured base path). It does not skip Gateway authentication or device pairing; complete those through the normal Control UI flow.
 
 ## Authentication and data
 

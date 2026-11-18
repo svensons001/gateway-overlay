@@ -13,6 +13,8 @@ const pendingHostKeyConfirmations = new Map();
 
 const setupFile = path.join(__dirname, "setup.html");
 const preloadFile = path.join(__dirname, "preload.js");
+const gatewayPreloadFile = path.join(__dirname, "gateway-preload.js");
+let gatewayBaseUrl = "";
 const configFile = () => path.join(app.getPath("userData"), "connection.json");
 const knownHostsFile = () => path.join(app.getPath("userData"), "known-hosts.json");
 
@@ -101,6 +103,7 @@ function openSetup() {
 }
 
 function openGateway(url) {
+  gatewayBaseUrl = url;
   if (gatewayWindow && !gatewayWindow.isDestroyed()) {
     gatewayWindow.loadURL(url);
     gatewayWindow.focus();
@@ -110,7 +113,7 @@ function openGateway(url) {
     width: 1440, height: 960, minWidth: 900, minHeight: 650,
     title: "Clowy Gateway",
     backgroundColor: "#10151d",
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+    webPreferences: { preload: gatewayPreloadFile, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
   gatewayWindow.webContents.setWindowOpenHandler(({ url: target }) => {
     shell.openExternal(target);
@@ -306,6 +309,20 @@ function startTunnel(config, password, webContents) {
     }
   });
 }
+
+ipcMain.on("gateway:open-chat-frontend", event => {
+  if (!gatewayWindow || gatewayWindow.isDestroyed() || event.sender !== gatewayWindow.webContents) return;
+  try {
+    const base = new URL(gatewayBaseUrl);
+    base.pathname = base.pathname.endsWith("/") ? base.pathname : base.pathname + "/";
+    base.search = "";
+    base.hash = "";
+    const chatUrl = new URL("chat", base);
+    gatewayWindow.loadURL(chatUrl.toString());
+  } catch {
+    // Ignore malformed or stale navigation requests; configured URLs are validated before use.
+  }
+});
 
 ipcMain.handle("connection:get", event => {
   if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");
