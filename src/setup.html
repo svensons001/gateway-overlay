@@ -36,7 +36,7 @@
       </div>
       <label for="sshPassword">SSH-Kontopasswort (optional)</label>
       <input id="sshPassword" type="password" autocomplete="off" placeholder="Nur für diesen Verbindungsversuch">
-      <p class="hint">Das Passwort wird nur im Arbeitsspeicher für diesen Versuch genutzt und nicht gespeichert. Alternativ kann ein entsperrter Schlüssel über SSH-Agent/GNOME-Keyring verwendet werden.</p>
+      <p class="hint">Das Passwort wird nur im Arbeitsspeicher für diesen Versuch genutzt und nicht gespeichert. Der Tunnel läuft mit OpenSSH und übernimmt deine SSH-Konfiguration, Schlüssel und den SSH-Agent. Der bestätigte Server-Fingerprint wird separat für diese App gespeichert.</p>
       <aside id="hostkey-confirmation" class="hostkey-panel" hidden>
         <div class="hostkey-title">SSH-Server-Hostkey bestätigen</div>
         <p id="hostkey-notice" class="hint"></p>
@@ -48,7 +48,7 @@
           <button id="hostkey-accept" type="button" class="confirm" disabled>Hostkey akzeptieren</button>
         </div>
       </aside>
-      <p class="hint">Der Tunnel wird erst nach Klick auf „Verbinden“ aufgebaut, bindet nur an 127.0.0.1 und endet beim Schließen des Gateway-Fensters oder der App. Der bestätigte Hostkey-Fingerprint wird lokal gemerkt; eine spätere Änderung erfordert eine neue ausdrückliche Prüfung.</p>
+      <p class="hint">Der Tunnel wird erst nach Klick auf „Verbinden“ aufgebaut, bindet nur an 127.0.0.1 und endet beim Schließen des Gateway-Fensters oder der App. Beim ersten Kontakt muss der SSH-Fingerprint bestätigt werden; Änderungen erfordern eine erneute Prüfung.</p>
     </section>
     <button class="connect" type="submit"><span>Verbinden</span><span aria-hidden="true">↗</span></button>
     <div id="status" class="status" role="status" aria-live="polite"></div>

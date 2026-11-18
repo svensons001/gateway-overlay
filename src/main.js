@@ -1,14 +1,15 @@
-const { app, BrowserWindow, Menu, ipcMain, shell } = require("electron");
-const { Client } = require("ssh2");
+const { app, BrowserWindow, Menu, ipcMain, shell, dialog } = require("electron");
+const { spawn } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const net = require("node:net");
 
 let setupWindow = null;
 let gatewayWindow = null;
-let tunnelClient = null;
-let tunnelServer = null;
+let sshProcess = null;
+let askpassCleanup = null;
 const pendingHostKeyConfirmations = new Map();
 
 const setupFile = path.join(__dirname, "setup.html");
@@ -65,11 +66,24 @@ function readKnownHosts() {
   }
 }
 
-function saveKnownHost(hostId, fingerprint) {
+function saveKnownHost(hostId, key) {
   const knownHosts = readKnownHosts();
-  knownHosts[hostId] = fingerprint;
+  knownHosts[hostId] = {
+    fingerprint: key.fingerprint,
+    keyType: key.keyType,
+    publicKey: key.publicKey
+  };
   fs.mkdirSync(app.getPath("userData"), { recursive: true, mode: 0o700 });
   fs.writeFileSync(knownHostsFile(), JSON.stringify(knownHosts, null, 2), { mode: 0o600 });
+  const lines = Object.entries(knownHosts).flatMap(([id, record]) => {
+    if (!record || typeof record !== "object" || !record.keyType || !record.publicKey) return [];
+    const splitAt = id.lastIndexOf(":");
+    const host = id.slice(0, splitAt);
+    const port = id.slice(splitAt + 1);
+    const hostPattern = Number(port) === 22 ? host : `[${host}]:${port}`;
+    return [`${hostPattern} ${record.keyType} ${record.publicKey}`];
+  });
+  fs.writeFileSync(path.join(app.getPath("userData"), "openssh-known-hosts"), lines.join("\n") + (lines.length ? "\n" : ""), { mode: 0o600 });
 }
 
 function setupMenu() {
@@ -121,13 +135,19 @@ function openGateway(url) {
     shell.openExternal(target);
     return { action: "deny" };
   });
+  gatewayWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, failedUrl, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;
+    dialog.showErrorBox("Gateway-Seite konnte nicht geladen werden",
+      errorDescription + " (Fehler " + errorCode + ")\n\n" + failedUrl +
+      "\n\nPrüfe, ob Gateway-Adresse, Tunnel und Gateway-Dienst erreichbar sind.");
+  });
   gatewayWindow.loadURL(url);
   gatewayWindow.on("closed", () => { gatewayWindow = null; stopTunnel(); });
 }
 
 function validPort(port) { return Number.isInteger(port) && port > 0 && port < 65536; }
 
-function validate(config, password) {
+function validate(config) {
   if (config.mode === "direct") {
     let parsed;
     try { parsed = new URL(config.directUrl); } catch { throw new Error("Bitte deine Gateway-URL eingeben, z. B. http://gateway.local:18789."); }
@@ -137,26 +157,14 @@ function validate(config, password) {
     }
     return;
   }
-  if (!config.sshHost || !/^[A-Za-z0-9_.-]+$/.test(config.sshHost)) throw new Error("Bitte SSH-Servername oder IP-Adresse eintragen.");
-  if (!config.sshUser || !/^[A-Za-z0-9_.-]+$/.test(config.sshUser)) throw new Error("Bitte den SSH-Benutzernamen eintragen.");
-  if (!config.remoteHost || !/^[A-Za-z0-9_.-]+$/.test(config.remoteHost)) throw new Error("Bitte den Gateway-Host aus Sicht des SSH-Servers eintragen.");
+  if (!config.sshHost || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(config.sshHost)) throw new Error("Bitte SSH-Servername oder IP-Adresse eintragen.");
+  if (!config.sshUser || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(config.sshUser)) throw new Error("Bitte den SSH-Benutzernamen eintragen.");
+  if (!config.remoteHost || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(config.remoteHost)) throw new Error("Bitte den Gateway-Host aus Sicht des SSH-Servers eintragen.");
   for (const key of ["sshPort", "gatewayPort", "localPort"]) if (!validPort(config[key])) throw new Error("SSH- und Gateway-Ports müssen zwischen 1 und 65535 liegen.");
-  if (!password && !process.env.SSH_AUTH_SOCK) throw new Error("SSH-Passwort eingeben oder einen SSH-Agent mit entsperrtem Schlüssel bereitstellen.");
 }
 
-function describeSshError(error) {
-  const message = error && error.message ? error.message : String(error);
-  if (/authentication failure|all configured authentication methods failed|permission denied/i.test(message)) {
-    return "SSH-Anmeldung abgelehnt. Prüfe Benutzername/Passwort oder den geladenen SSH-Agent-Schlüssel.";
-  }
-  if (/host denied|verification failed/i.test(message)) {
-    return "SSH-Server-Hostkey wurde nicht akzeptiert. Verbindung abgebrochen.";
-  }
-  if (/EADDRINUSE/.test(message)) return "Der lokale Tunnel-Port ist bereits belegt. Bitte einen anderen lokalen Port wählen.";
-  return "SSH-Tunnel konnte nicht starten. " + message;
-}
-
-function requestHostKeyConfirmation(webContents, hostId, host, port, fingerprint, previousFingerprint) {
+function requestHostKeyConfirmation(webContents, hostId, host, port, key, previousFingerprint) {
+  const fingerprint = key.fingerprint;
   const requestId = crypto.randomUUID();
   const promise = new Promise(resolve => {
     let finished = false;
@@ -173,7 +181,7 @@ function requestHostKeyConfirmation(webContents, hostId, host, port, fingerprint
     pendingHostKeyConfirmations.set(requestId, {
       senderId: webContents.id,
       hostId,
-      fingerprint,
+      key,
       resolve: finish
     });
     if (webContents.isDestroyed()) {
@@ -195,7 +203,7 @@ ipcMain.handle("ssh:host-key-answer", (event, input) => {
   const accepted = input.accept === true;
   if (accepted) {
     try {
-      saveKnownHost(pending.hostId, pending.fingerprint);
+      saveKnownHost(pending.hostId, pending.key);
     } catch {
       pending.resolve(false);
       return { ok: false, error: "Der bestätigte Hostkey konnte nicht lokal gespeichert werden." };
@@ -205,110 +213,250 @@ ipcMain.handle("ssh:host-key-answer", (event, input) => {
   return { ok: true };
 });
 
-function stopTunnel() {
-  const server = tunnelServer;
-  const client = tunnelClient;
-  tunnelServer = null;
-  tunnelClient = null;
-  if (server && server.listening) server.close();
-  if (client) client.end();
+function knownFingerprint(record) {
+  if (typeof record === "string") return record;
+  return record && typeof record.fingerprint === "string" ? record.fingerprint : "";
 }
 
-function startTunnel(config, password, webContents) {
-  stopTunnel();
-  const client = new Client();
-  let connected = false;
-  let setupComplete = false;
-  const hostId = config.sshHost.toLowerCase() + ":" + config.sshPort;
-  let pendingRequestId = "";
-  const server = net.createServer(socket => {
-    if (!connected) { socket.destroy(); return; }
-    client.forwardOut(socket.remoteAddress || "127.0.0.1", socket.remotePort || 0,
-      config.remoteHost, config.gatewayPort, (error, channel) => {
-        if (error) { socket.destroy(); return; }
-        socket.setNoDelay(true);
-        channel.setNoDelay(true);
-        socket.pipe(channel).pipe(socket);
-        socket.on("error", () => channel.destroy());
-        channel.on("error", () => socket.destroy());
-      });
-  });
-  tunnelClient = client;
-  tunnelServer = server;
+function fingerprintForPublicKey(publicKey) {
+  const raw = Buffer.from(publicKey, "base64");
+  return "SHA256:" + crypto.createHash("sha256").update(raw).digest("base64").replace(/=+$/, "");
+}
 
+function parseKeyscanOutput(output) {
+  const keys = [];
+  for (const line of output.split(/\r?\n/)) {
+    if (!line || line.startsWith("#")) continue;
+    const fields = line.trim().split(/\s+/);
+    if (fields.length < 3) continue;
+    const [, keyType, publicKey] = fields;
+    const raw = Buffer.from(publicKey, "base64");
+    if (!raw.length || raw.toString("base64") !== publicKey) continue;
+    keys.push({ keyType, publicKey, fingerprint: fingerprintForPublicKey(publicKey) });
+  }
+  const preference = ["ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "ssh-rsa"];
+  return keys.sort((a, b) => preference.indexOf(a.keyType) - preference.indexOf(b.keyType));
+}
+
+function runCapture(command, args, timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
-    let timeout;
-    const fail = error => {
-      if (setupComplete) return;
-      setupComplete = true;
-      clearTimeout(timeout);
-      if (pendingRequestId) {
-        const pending = pendingHostKeyConfirmations.get(pendingRequestId);
-        if (pending) pending.resolve(false);
-        pendingRequestId = "";
-      }
-      if (tunnelClient === client) {
-        tunnelClient = null;
-        tunnelServer = null;
-      }
-      if (server.listening) server.close();
-      client.end();
-      reject(new Error(describeSshError(error)));
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const finish = (error, result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(result);
     };
-    const fingerprintVerifier = (hostKey, verify) => {
-      const fingerprint = "SHA256:" + crypto.createHash("sha256").update(hostKey).digest("base64").replace(/=+$/, "");
-      const known = readKnownHosts()[hostId];
-      if (known === fingerprint) {
-        verify(true);
-        return;
-      }
-      const confirmation = requestHostKeyConfirmation(webContents, hostId, config.sshHost, config.sshPort,
-        fingerprint, known);
-      pendingRequestId = confirmation.requestId;
-      confirmation.promise.then(accepted => {
-        if (pendingRequestId === confirmation.requestId) pendingRequestId = "";
-        verify(accepted);
-      }).catch(() => verify(false));
-    };
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", chunk => { stdout += chunk; });
+    child.stderr.on("data", chunk => { stderr += chunk; });
+    child.once("error", finish);
+    child.once("close", (code, signal) => finish(null, { code, signal, stdout, stderr }));
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      finish(new Error(command + " timed out"));
+    }, timeoutMs);
+  });
+}
 
-    client.on("error", error => {
-      if (!setupComplete) fail(error);
+async function getTrustedHostKey(config, webContents) {
+  const hostId = config.sshHost.toLowerCase() + ":" + config.sshPort;
+  let scan;
+  try {
+    scan = await runCapture("ssh-keyscan", [
+      "-T", "8", "-p", String(config.sshPort), "-t", "ed25519,ecdsa,rsa", config.sshHost
+    ], 10000);
+  } catch (error) {
+    if (error.code === "ENOENT") throw new Error("ssh-keyscan fehlt. Installiere auf Ubuntu/Zorin das Paket openssh-client.");
+    throw error;
+  }
+  const keys = parseKeyscanOutput(scan.stdout);
+  if (!keys.length) {
+    throw new Error("Der SSH-Server lieferte keinen Hostkey. Prüfe SSH-Adresse, Port und Netzwerkverbindung.");
+  }
+
+  const known = readKnownHosts()[hostId];
+  const pinned = knownFingerprint(known);
+  let key = pinned ? keys.find(candidate => candidate.fingerprint === pinned) : null;
+  if (!key) {
+    key = keys[0];
+    const confirmation = requestHostKeyConfirmation(webContents, hostId, config.sshHost, config.sshPort, key, pinned);
+    if (!await confirmation.promise) throw new Error("SSH-Hostkey wurde nicht bestätigt; Tunnel abgebrochen.");
+  } else {
+    saveKnownHost(hostId, key);
+  }
+  return key;
+}
+
+function shellQuote(value) {
+  return "'" + String(value).replace(/'/g, "'\\''") + "'";
+}
+
+async function createAskpass(password) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-gateway-"));
+  fs.chmodSync(directory, 0o700);
+  const socketPath = path.join(directory, "askpass.sock");
+  const wrapperPath = path.join(directory, "askpass");
+  const server = net.createServer(socket => {
+    let buffer = "";
+    socket.setEncoding("utf8");
+    socket.on("data", chunk => {
+      buffer += chunk;
+      const newline = buffer.indexOf("\n");
+      if (newline < 0) return;
+      let prompt = "";
+      try { prompt = JSON.parse(buffer.slice(0, newline)).prompt || ""; } catch {}
+      const reply = password && prompt ? { password } : { password: "" };
+      socket.end(JSON.stringify(reply) + "\n");
     });
-    client.once("close", () => {
-      if (!setupComplete) {
-        fail(new Error("SSH-Verbindung wurde vor dem Tunnelaufbau geschlossen."));
-      } else if (tunnelClient === client) {
-        tunnelClient = null;
-        tunnelServer = null;
-        if (server.listening) server.close();
-      }
-    });
-    server.once("error", fail);
-    client.once("ready", () => {
-      connected = true;
-      server.listen(config.localPort, "127.0.0.1");
-    });
-    server.once("listening", () => {
-      if (setupComplete) return;
-      setupComplete = true;
-      clearTimeout(timeout);
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(socketPath, () => {
+      server.removeListener("error", reject);
       resolve();
     });
-    timeout = setTimeout(() => fail(new Error("Zeitüberschreitung beim SSH-Verbindungsaufbau.")), 125000);
+  });
+  fs.chmodSync(socketPath, 0o600);
 
-    try {
-      client.connect({
-        host: config.sshHost,
-        port: config.sshPort,
-        username: config.sshUser,
-        password: password || undefined,
-        agent: process.env.SSH_AUTH_SOCK || undefined,
-        readyTimeout: 120000,
-        hostVerifier: fingerprintVerifier
-      });
-    } catch (error) {
-      fail(error);
+  const helperPath = app.isPackaged
+    ? path.join(process.resourcesPath, "app.asar.unpacked", "src", "ssh-askpass.js")
+    : path.join(__dirname, "ssh-askpass.js");
+  const wrapper = "#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec " + shellQuote(process.execPath) +
+    " " + shellQuote(helperPath) + " \"$@\"\n";
+  fs.writeFileSync(wrapperPath, wrapper, { mode: 0o700 });
+  fs.chmodSync(wrapperPath, 0o700);
+
+  let closed = false;
+  return {
+    socketPath,
+    wrapperPath,
+    cleanup() {
+      if (closed) return;
+      closed = true;
+      server.close();
+      fs.rmSync(directory, { recursive: true, force: true });
     }
+  };
+}
+
+function stopTunnel() {
+  const child = sshProcess;
+  sshProcess = null;
+  if (askpassCleanup) {
+    askpassCleanup();
+    askpassCleanup = null;
+  }
+  if (child && child.exitCode == null) child.kill("SIGTERM");
+}
+
+function opensshHostKeyAlgorithms(keyType) {
+  if (keyType === "ssh-rsa") return "rsa-sha2-512,rsa-sha2-256,ssh-rsa";
+  return keyType;
+}
+
+function explainOpenSshFailure(stderr, code) {
+  if (/Permission denied/i.test(stderr)) return "SSH-Anmeldung abgelehnt. Prüfe Benutzername, Passwort, SSH-Agent und Schlüssel.";
+  if (/Address already in use|Cannot assign requested address/i.test(stderr)) return "Der lokale Tunnel-Port ist bereits belegt. Bitte einen anderen lokalen Port wählen.";
+  if (/Host key verification failed/i.test(stderr)) return "OpenSSH hat den Server-Hostkey abgelehnt. Hostkey prüfen und erneut bestätigen.";
+  if (/Could not resolve hostname|Name or service not known/i.test(stderr)) return "Der SSH-Servername konnte nicht aufgelöst werden.";
+  const details = stderr.trim().split(/\r?\n/).slice(-5).join("\n");
+  return "OpenSSH-Tunnel konnte nicht starten (Exit " + code + ")." + (details ? "\n" + details : "");
+}
+
+async function startTunnel(config, password, webContents) {
+  stopTunnel();
+  const key = await getTrustedHostKey(config, webContents);
+  let askpass = null;
+  if (password) askpass = await createAskpass(password);
+  const knownHostsPath = path.join(app.getPath("userData"), "openssh-known-hosts");
+  const args = [
+    "-N", "-T", "-v", "-S", "none",
+    "-o", "ExitOnForwardFailure=yes",
+    "-o", "ConnectTimeout=15",
+    "-o", "NumberOfPasswordPrompts=1",
+    "-o", "ServerAliveInterval=30",
+    "-o", "ServerAliveCountMax=3",
+    "-o", "StrictHostKeyChecking=yes",
+    "-o", "UserKnownHostsFile=" + knownHostsPath,
+    "-o", "GlobalKnownHostsFile=/dev/null",
+    "-o", "HostKeyAlgorithms=" + opensshHostKeyAlgorithms(key.keyType),
+    "-o", "BatchMode=" + (password ? "no" : "yes"),
+    "-L", "127.0.0.1:" + config.localPort + ":" + config.remoteHost + ":" + config.gatewayPort,
+    "-p", String(config.sshPort),
+    "-l", config.sshUser,
+    "--", config.sshHost
+  ];
+  const env = { ...process.env };
+  if (askpass) {
+    env.SSH_ASKPASS = askpass.wrapperPath;
+    env.SSH_ASKPASS_REQUIRE = "force";
+    env.OPENCLAW_ASKPASS_SOCKET = askpass.socketPath;
+    if (!env.DISPLAY) env.DISPLAY = ":0";
+  } else {
+    env.SSH_ASKPASS_REQUIRE = "never";
+  }
+
+  return new Promise((resolve, reject) => {
+    let ready = false;
+    let finished = false;
+    let stderr = "";
+    const child = spawn("ssh", args, { stdio: ["ignore", "ignore", "pipe"], env });
+    sshProcess = child;
+    if (askpass) askpassCleanup = askpass.cleanup;
+
+    const cleanupAskpass = () => {
+      if (askpassCleanup) {
+        askpassCleanup();
+        askpassCleanup = null;
+      } else if (askpass) {
+        askpass.cleanup();
+      }
+    };
+    const fail = error => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      if (sshProcess === child) sshProcess = null;
+      cleanupAskpass();
+      if (child.exitCode == null) child.kill("SIGTERM");
+      reject(error);
+    };
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", chunk => {
+      stderr = (stderr + chunk).slice(-12000);
+      const listening = new RegExp("Local forwarding listening on 127\\.0\\.0\\.1 port " + config.localPort + "\\.");
+      if (!ready && listening.test(stderr)) {
+        ready = true;
+        finished = true;
+        clearTimeout(timeout);
+        cleanupAskpass();
+        resolve();
+      }
+    });
+    child.once("error", error => fail(new Error(error.code === "ENOENT"
+      ? "OpenSSH fehlt. Installiere auf Ubuntu/Zorin das Paket openssh-client."
+      : "OpenSSH konnte nicht gestartet werden: " + error.message)));
+    child.once("exit", (code, signal) => {
+      if (!ready) {
+        fail(new Error(explainOpenSshFailure(stderr, code == null ? signal : code)));
+        return;
+      }
+      if (sshProcess !== child) return;
+      sshProcess = null;
+      cleanupAskpass();
+      if (gatewayWindow && !gatewayWindow.isDestroyed()) {
+        dialog.showErrorBox("SSH-Tunnel unterbrochen", "Die SSH-Verbindung wurde beendet.\n\n" + explainOpenSshFailure(stderr, code == null ? signal : code));
+      }
+    });
+    const timeout = setTimeout(() => {
+      fail(new Error("Zeitüberschreitung beim SSH-Tunnelstart. " + (stderr.trim().split(/\r?\n/).slice(-4).join("\n"))));
+    }, 25000);
   });
 }
 
@@ -321,7 +469,7 @@ ipcMain.handle("connection:connect", async (event, input, password) => {
   if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");
   const config = normalizeConfig(input || {});
   let sshPassword = typeof password === "string" ? password : "";
-  validate(config, sshPassword);
+  validate(config);
   saveConfig(config);
   if (config.mode === "ssh") {
     try {

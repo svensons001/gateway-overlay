@@ -1,6 +1,6 @@
 {
   "name": "clowy-gateway-desktop",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "OpenClaw Gateway Chat desktop app for Linux, with optional SSH forwarding.",
   "main": "src/main.js",
   "author": "Clowy von OpenClaw",
@@ -19,8 +19,11 @@
     "productName": "OpenClaw Gateway Chat",
     "publish": [],
     "directories": {
-      "output": "../../artifacts/clowy-gateway-desktop/0.8.1"
+      "output": "../../artifacts/clowy-gateway-desktop/0.8.2"
     },
+    "asarUnpack": [
+      "src/ssh-askpass.js"
+    ],
     "files": [
       "src/**/*",
       "package.json"
@@ -34,8 +37,5 @@
       "syncDesktopName": true,
       "artifactName": "OpenClaw-Gateway-Chat-${version}-${arch}.AppImage"
     }
-  },
-  "dependencies": {
-    "ssh2": "1.17.0"
   }
 }

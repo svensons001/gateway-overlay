@@ -11,7 +11,7 @@ npm install
 npm run dist:appimage
 ```
 
-The AppImage is named `OpenClaw-Gateway-Chat-0.8.1-x86_64.AppImage` and is written to `../../artifacts/clowy-gateway-desktop/0.8.1/` relative to this project.
+The AppImage is named `OpenClaw-Gateway-Chat-0.8.2-x86_64.AppImage` and is written to `../../artifacts/clowy-gateway-desktop/0.8.2/` relative to this project.
 
 ## Connect directly
 
@@ -21,11 +21,11 @@ Select **Direkt** and enter your own Control UI URL. No Gateway address is preco
 
 Select **SSH-Tunnel** and fill in the SSH server, username, SSH port, Gateway host and port as seen from the SSH server, and a free local port. All connection fields start blank; placeholder examples are hints only.
 
-An optional SSH account password can be entered for that connection attempt. It is held in memory only and is not written to settings, logs, or command-line arguments. Alternatively, the app can use an already-unlocked SSH key exposed through `SSH_AUTH_SOCK`.
+The tunnel is created by the system OpenSSH client, not a bundled SSH library. OpenSSH therefore uses the normal `~/.ssh/config`, private-key files, and SSH agent. An optional SSH password can be entered for that connection attempt; a short-lived local askpass bridge passes it from memory to OpenSSH without putting it in command-line arguments or saved settings.
 
-On first connection, the app displays the server host-key SHA-256 fingerprint. Compare it with a trusted source before ticking the confirmation box. The accepted fingerprint is stored locally per SSH host and port; a changed fingerprint requires another explicit review and confirmation. The host-key confirmation is distinct from authorizing a client public key in the SSH server's `authorized_keys`.
+On first connection, the app scans and displays the server host-key SHA-256 fingerprint. Compare it with a trusted source before ticking the confirmation box. The selected key is stored in an app-specific OpenSSH known-hosts file; a changed fingerprint requires another explicit review and confirmation. The host-key confirmation is distinct from authorizing a client public key in the SSH server's `authorized_keys`.
 
-The local forward binds only to `127.0.0.1`. Closing the OpenClaw Gateway window closes the on-demand SSH tunnel. The built-in SSH transport does not read OpenSSH host aliases from `~/.ssh/config`; enter the server host and user separately.
+The local forward binds only to `127.0.0.1`. Closing the OpenClaw Gateway window closes the on-demand SSH tunnel. The app waits until OpenSSH confirms that the local forward is listening before opening the Gateway window. Connection failures are surfaced in the setup window or a dialog instead of leaving a silent dark Gateway window.
 
 ## Authentication and data
 
