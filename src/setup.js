@@ -10,7 +10,6 @@ const hostKeyAccepted = document.querySelector("#accept-hostkey");
 const hostKeyAcceptButton = document.querySelector("#hostkey-accept");
 const hostKeyRejectButton = document.querySelector("#hostkey-reject");
 let mode = "direct";
-let requestedMode = "";
 let pendingHostKeyRequestId = "";
 
 function setMode(value) {
@@ -30,20 +29,13 @@ function setMode(value) {
 
 tabs.forEach(tab => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
 
-window.clowyDesktop.onSelectMode(value => {
-  if (value === "direct" || value === "ssh") {
-    requestedMode = value;
-    setMode(value);
-  }
-});
-
 function assign(id, value) {
   const el = document.getElementById(id);
   if (value !== undefined && value !== null) el.value = value;
 }
 
 window.clowyDesktop.getConfig().then(config => {
-  setMode(requestedMode || config.mode || "direct");
+  setMode(config.mode || "direct");
   assign("directUrl", config.directUrl || "");
   assign("sshHost", config.sshHost || "");
   assign("sshUser", config.sshUser || "");

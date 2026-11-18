@@ -8,10 +8,5 @@ contextBridge.exposeInMainWorld("clowyDesktop", {
     ipcRenderer.on("ssh:host-key-confirmation", listener);
     return () => ipcRenderer.removeListener("ssh:host-key-confirmation", listener);
   },
-  answerHostKey: (requestId, accept) => ipcRenderer.invoke("ssh:host-key-answer", { requestId, accept }),
-  onSelectMode: callback => {
-    const listener = (_event, mode) => callback(mode);
-    ipcRenderer.on("connection:select-mode", listener);
-    return () => ipcRenderer.removeListener("connection:select-mode", listener);
-  }
+  answerHostKey: (requestId, accept) => ipcRenderer.invoke("ssh:host-key-answer", { requestId, accept })
 });

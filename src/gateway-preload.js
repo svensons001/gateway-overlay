@@ -1,15 +1,15 @@
 const { ipcRenderer } = require("electron");
 
 window.addEventListener("DOMContentLoaded", () => {
-  if (!document.body || document.getElementById("clowy-direct-connection-button")) return;
+  if (!document.body || document.getElementById("clowy-mainchat-button")) return;
 
   const button = document.createElement("button");
-  button.id = "clowy-direct-connection-button";
+  button.id = "clowy-mainchat-button";
   button.type = "button";
-  button.textContent = "Zur Direktverbindung";
-  button.setAttribute("aria-label", "Zum Verbindungsdialog wechseln und Direktverbindung auswählen");
-  button.title = "Direkte Gateway-Verbindung einrichten";
-  button.addEventListener("click", () => ipcRenderer.send("gateway:open-direct-setup"));
+  button.textContent = "Zum Hauptchat";
+  button.setAttribute("aria-label", "OpenClaw Hauptchat öffnen");
+  button.title = "OpenClaw Hauptchat öffnen";
+  button.addEventListener("click", () => ipcRenderer.send("gateway:open-main-chat"));
 
   document.body.prepend(button);
 }, { once: true });

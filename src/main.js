@@ -7,6 +7,7 @@ const net = require("node:net");
 
 let setupWindow = null;
 let gatewayWindow = null;
+let gatewayBaseUrl = "";
 let tunnelClient = null;
 let tunnelServer = null;
 const pendingHostKeyConfirmations = new Map();
@@ -89,18 +90,11 @@ function setupMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function openSetup(mode) {
-  const selectMode = () => {
-    if (mode && setupWindow && !setupWindow.isDestroyed()) {
-      setupWindow.webContents.send("connection:select-mode", mode);
-    }
-  };
+function openSetup() {
   if (setupWindow && !setupWindow.isDestroyed()) {
     if (setupWindow.isMinimized()) setupWindow.restore();
     setupWindow.show();
     setupWindow.focus();
-    if (setupWindow.webContents.isLoading()) setupWindow.webContents.once("did-finish-load", selectMode);
-    else selectMode();
     return;
   }
   setupWindow = new BrowserWindow({
@@ -109,12 +103,12 @@ function openSetup(mode) {
     backgroundColor: "#10151d",
     webPreferences: { preload: preloadFile, contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  if (mode) setupWindow.webContents.once("did-finish-load", selectMode);
   setupWindow.loadFile(setupFile);
   setupWindow.on("closed", () => { setupWindow = null; });
 }
 
 function openGateway(url) {
+  gatewayBaseUrl = url;
   if (gatewayWindow && !gatewayWindow.isDestroyed()) {
     gatewayWindow.loadURL(url);
     gatewayWindow.focus();
@@ -133,7 +127,7 @@ function openGateway(url) {
   gatewayWindow.webContents.on("did-finish-load", () => {
     if (!gatewayWindow || gatewayWindow.isDestroyed()) return;
     gatewayWindow.webContents.insertCSS(`
-      #clowy-direct-connection-button {
+      #clowy-mainchat-button {
         position: fixed !important;
         right: 20px !important;
         bottom: 20px !important;
@@ -147,8 +141,8 @@ function openGateway(url) {
         font: 600 14px/1.2 system-ui, sans-serif !important;
         cursor: pointer !important;
       }
-      #clowy-direct-connection-button:hover { background: #5948ea !important; }
-      #clowy-direct-connection-button:focus-visible { outline: 3px solid #b9b2ff !important; outline-offset: 3px !important; }
+      #clowy-mainchat-button:hover { background: #5948ea !important; }
+      #clowy-mainchat-button:focus-visible { outline: 3px solid #b9b2ff !important; outline-offset: 3px !important; }
     `).catch(() => {});
   });
   gatewayWindow.loadURL(url);
@@ -342,9 +336,17 @@ function startTunnel(config, password, webContents) {
   });
 }
 
-ipcMain.on("gateway:open-direct-setup", event => {
+ipcMain.on("gateway:open-main-chat", event => {
   if (!gatewayWindow || gatewayWindow.isDestroyed() || event.sender !== gatewayWindow.webContents) return;
-  openSetup("direct");
+  try {
+    const base = new URL(gatewayBaseUrl);
+    base.pathname = base.pathname.endsWith("/") ? base.pathname : base.pathname + "/";
+    base.search = "";
+    base.hash = "";
+    gatewayWindow.loadURL(new URL("chat", base).toString());
+  } catch {
+    // Ignore malformed or stale navigation requests; the connection URL was validated before use.
+  }
 });
 
 ipcMain.handle("connection:get", event => {
