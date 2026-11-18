@@ -1,6 +1,6 @@
-# Clowy Gateway Desktop
+# OpenClaw Gateway
 
-A small Linux desktop wrapper for the existing OpenClaw Control UI. It supports a direct Gateway URL or an SSH tunnel, without an OpenClaw plugin or relay. It never asks for or stores a Gateway token.
+A small Linux desktop wrapper for the existing OpenClaw Control UI. It supports a direct Gateway URL or an SSH tunnel, without an OpenClaw plugin or relay. The SSH tunnel starts only after you submit a connection and ends when its Gateway window closes or the app quits. It never asks for or stores a Gateway token.
 
 ## Build an AppImage
 
@@ -11,7 +11,7 @@ npm install
 npm run dist:appimage
 ```
 
-The AppImage is written to `../../artifacts/clowy-gateway-desktop/0.7.0/` relative to this project.
+The AppImage is written to `../../artifacts/clowy-gateway-desktop/0.8.0/` relative to this project.
 
 ## Connect directly
 
@@ -25,13 +25,11 @@ An optional SSH account password can be entered for that connection attempt. It 
 
 On first connection, the app displays the server host-key SHA-256 fingerprint. Compare it with a trusted source before ticking the confirmation box. The accepted fingerprint is stored locally per SSH host and port; a changed fingerprint requires another explicit review and confirmation. The host-key confirmation is distinct from authorizing a client public key in the SSH server's `authorized_keys`.
 
-The local forward binds only to `127.0.0.1`. Closing the Gateway window closes the tunnel. The built-in SSH transport does not read OpenSSH host aliases from `~/.ssh/config`; enter the server host and user separately.
-
-When the SSH/Gateway window is open, click **Zum Hauptchat** to navigate directly to the main agent chat at `/chat/main`. A configured Gateway base path is preserved. The normal Gateway authentication and pairing flow still applies.
+The local forward binds only to `127.0.0.1`. Closing the OpenClaw Gateway window closes the on-demand SSH tunnel. The built-in SSH transport does not read OpenSSH host aliases from `~/.ssh/config`; enter the server host and user separately.
 
 ## Authentication and data
 
-The Gateway UI opens in a persistent, app-specific Chromium profile. Complete any required Gateway/Control UI pairing in that window once; the app keeps that browser session for subsequent launches. The app does not reuse another browser's cookies or provide token fields. Connection settings contain only hostnames and ports and are saved under Electron's user-data directory. The first 0.3.0 launch clears connection settings from earlier prototypes. The SSH account password is never persisted.
+The OpenClaw Gateway UI opens in a persistent, app-specific Chromium profile. Complete any required Gateway/Control UI pairing in that window once; the app keeps that browser session for subsequent launches. The app does not reuse another browser's cookies or provide token fields. Connection settings contain only hostnames and ports and are saved under Electron's user-data directory. The first 0.3.0 launch clears connection settings from earlier prototypes. The SSH account password is never persisted.
 
 The app uses Electron context isolation and disables Node integration for the Gateway page. On Linux it disables only the SUID sandbox helper (which cannot be root-owned inside a user-built AppImage); Chromium's user-namespace sandbox remains enabled. External links open in the system browser.
 
@@ -39,4 +37,4 @@ The app uses Electron context isolation and disables Node integration for the Ga
 
 - Linux x86_64 AppImage only.
 - No connection profiles or tray icon.
-- The Gateway UI may still require its normal pairing/authentication flow.
+- The OpenClaw Gateway UI may still require its normal pairing/authentication flow.

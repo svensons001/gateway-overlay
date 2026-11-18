@@ -7,14 +7,12 @@ const net = require("node:net");
 
 let setupWindow = null;
 let gatewayWindow = null;
-let gatewayBaseUrl = "";
 let tunnelClient = null;
 let tunnelServer = null;
 const pendingHostKeyConfirmations = new Map();
 
 const setupFile = path.join(__dirname, "setup.html");
 const preloadFile = path.join(__dirname, "preload.js");
-const gatewayPreloadFile = path.join(__dirname, "gateway-preload.js");
 const configFile = () => path.join(app.getPath("userData"), "connection.json");
 const knownHostsFile = () => path.join(app.getPath("userData"), "known-hosts.json");
 
@@ -76,7 +74,7 @@ function saveKnownHost(hostId, fingerprint) {
 
 function setupMenu() {
   const template = [
-    { label: "Clowy Gateway", submenu: [
+    { label: "OpenClaw Gateway", submenu: [
       { label: "Verbindung konfigurieren…", click: openSetup },
       { type: "separator" },
       { role: "quit" }
@@ -99,7 +97,7 @@ function openSetup() {
   }
   setupWindow = new BrowserWindow({
     width: 760, height: 900, minWidth: 560, minHeight: 680,
-    title: "Clowy Gateway verbinden",
+    title: "OpenClaw Gateway verbinden",
     backgroundColor: "#10151d",
     webPreferences: { preload: preloadFile, contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -108,7 +106,6 @@ function openSetup() {
 }
 
 function openGateway(url) {
-  gatewayBaseUrl = url;
   if (gatewayWindow && !gatewayWindow.isDestroyed()) {
     gatewayWindow.loadURL(url);
     gatewayWindow.focus();
@@ -116,34 +113,13 @@ function openGateway(url) {
   }
   gatewayWindow = new BrowserWindow({
     width: 1440, height: 960, minWidth: 900, minHeight: 650,
-    title: "Clowy Gateway",
+    title: "OpenClaw Gateway",
     backgroundColor: "#10151d",
-    webPreferences: { preload: gatewayPreloadFile, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
   gatewayWindow.webContents.setWindowOpenHandler(({ url: target }) => {
     shell.openExternal(target);
     return { action: "deny" };
-  });
-  gatewayWindow.webContents.on("did-finish-load", () => {
-    if (!gatewayWindow || gatewayWindow.isDestroyed()) return;
-    gatewayWindow.webContents.insertCSS(`
-      #clowy-mainchat-button {
-        position: fixed !important;
-        right: 20px !important;
-        bottom: 20px !important;
-        z-index: 2147483647 !important;
-        border: 1px solid rgba(255,255,255,.18) !important;
-        border-radius: 999px !important;
-        padding: 12px 18px !important;
-        color: #fff !important;
-        background: #6d5dfc !important;
-        box-shadow: 0 8px 28px rgba(0,0,0,.32) !important;
-        font: 600 14px/1.2 system-ui, sans-serif !important;
-        cursor: pointer !important;
-      }
-      #clowy-mainchat-button:hover { background: #5948ea !important; }
-      #clowy-mainchat-button:focus-visible { outline: 3px solid #b9b2ff !important; outline-offset: 3px !important; }
-    `).catch(() => {});
   });
   gatewayWindow.loadURL(url);
   gatewayWindow.on("closed", () => { gatewayWindow = null; stopTunnel(); });
@@ -335,19 +311,6 @@ function startTunnel(config, password, webContents) {
     }
   });
 }
-
-ipcMain.on("gateway:open-main-chat", event => {
-  if (!gatewayWindow || gatewayWindow.isDestroyed() || event.sender !== gatewayWindow.webContents) return;
-  try {
-    const base = new URL(gatewayBaseUrl);
-    base.pathname = base.pathname.endsWith("/") ? base.pathname : base.pathname + "/";
-    base.search = "";
-    base.hash = "";
-    gatewayWindow.loadURL(new URL("chat/main", base).toString());
-  } catch {
-    // Ignore malformed or stale navigation requests; the connection URL was validated before use.
-  }
-});
 
 ipcMain.handle("connection:get", event => {
   if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");

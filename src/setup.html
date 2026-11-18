@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clowy Gateway verbinden</title>
+<title>OpenClaw Gateway verbinden</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <div class="brand"><div class="mark">C</div><div><div class="eyebrow">OPENCLAW DESKTOP</div><h1>Gateway verbinden</h1></div></div>
+  <div class="brand"><div class="mark">O</div><div><div class="eyebrow">OPENCLAW DESKTOP</div><h1>Gateway verbinden</h1></div></div>
   <p class="intro">Eine kleine Desktop-Oberfläche für dein OpenClaw Gateway. Es ist keine Gateway-Adresse vorkonfiguriert — trage deine eigenen Verbindungsdaten ein.</p>
   <form id="connection" autocomplete="off">
     <div class="mode-tabs" role="tablist">
@@ -48,7 +48,7 @@
           <button id="hostkey-accept" type="button" class="confirm" disabled>Hostkey akzeptieren</button>
         </div>
       </aside>
-      <p class="hint">Der Tunnel bindet nur an 127.0.0.1. Die bestätigte Hostkey-Fingerprint wird lokal gemerkt; eine spätere Änderung erfordert eine neue ausdrückliche Prüfung.</p>
+      <p class="hint">Der Tunnel wird erst nach Klick auf „Verbinden“ aufgebaut, bindet nur an 127.0.0.1 und endet beim Schließen des Gateway-Fensters oder der App. Der bestätigte Hostkey-Fingerprint wird lokal gemerkt; eine spätere Änderung erfordert eine neue ausdrückliche Prüfung.</p>
     </section>
     <button class="connect" type="submit"><span>Verbinden</span><span aria-hidden="true">↗</span></button>
     <div id="status" class="status" role="status" aria-live="polite"></div>
