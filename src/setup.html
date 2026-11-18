@@ -10,7 +10,7 @@
 <body>
 <main>
   <div class="brand"><div class="mark">C</div><div><div class="eyebrow">OPENCLAW DESKTOP</div><h1>Gateway verbinden</h1></div></div>
-  <p class="intro">Eine kleine Desktop-Oberfläche für dein OpenClaw Gateway. Die Anmeldung erfolgt wie gewohnt in der Control UI.</p>
+  <p class="intro">Eine kleine Desktop-Oberfläche für dein OpenClaw Gateway. Es ist keine Gateway-Adresse vorkonfiguriert — trage deine eigenen Verbindungsdaten ein.</p>
   <form id="connection">
     <div class="mode-tabs" role="tablist">
       <button type="button" class="tab selected" data-mode="direct">Direkt</button>
@@ -18,19 +18,19 @@
     </div>
     <section id="direct-fields">
       <label for="directUrl">Gateway-Adresse</label>
-      <input id="directUrl" type="url" placeholder="http://192.168.1.33:18789" autocomplete="url">
+      <input id="directUrl" type="url" placeholder="http://gateway.local:18789" autocomplete="url">
       <p class="hint">Im selben Netzwerk direkt mit der Control UI verbinden.</p>
     </section>
     <section id="ssh-fields" hidden>
       <label for="sshTarget">SSH-Ziel oder SSH-Alias</label>
-      <input id="sshTarget" placeholder="brain@gateway oder Alias aus ~/.ssh/config" autocomplete="off">
+      <input id="sshTarget" placeholder="user@gateway oder SSH-Alias" autocomplete="off">
       <div class="grid two">
-        <div><label for="sshPort">SSH-Port</label><input id="sshPort" type="number" min="1" max="65535"></div>
+        <div><label for="sshPort">SSH-Port</label><input id="sshPort" type="number" min="1" max="65535" placeholder="22"></div>
         <div><label for="remoteHost">Gateway-Ziel am Server</label><input id="remoteHost" placeholder="127.0.0.1"></div>
       </div>
       <div class="grid two">
-        <div><label for="gatewayPort">Gateway-Port am Server</label><input id="gatewayPort" type="number" min="1" max="65535"></div>
-        <div><label for="localPort">Lokaler Tunnel-Port</label><input id="localPort" type="number" min="1" max="65535"></div>
+        <div><label for="gatewayPort">Gateway-Port am Server</label><input id="gatewayPort" type="number" min="1" max="65535" placeholder="18789"></div>
+        <div><label for="localPort">Lokaler Tunnel-Port</label><input id="localPort" type="number" min="1" max="65535" placeholder="Freien Port wählen"></div>
       </div>
       <p class="hint">Der Tunnel bindet nur an 127.0.0.1. SSH nutzt deine vorhandene Schlüssel-/Agent-Konfiguration und bekannte Hostschlüssel; Passwörter werden nicht gespeichert.</p>
     </section>

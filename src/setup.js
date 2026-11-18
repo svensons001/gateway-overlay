@@ -19,12 +19,12 @@ function assign(id, value) {
 
 window.clowyDesktop.getConfig().then(config => {
   setMode(config.mode || "direct");
-  assign("directUrl", config.directUrl || "http://192.168.1.33:18789");
+  assign("directUrl", config.directUrl || "");
   assign("sshTarget", config.sshTarget);
-  assign("sshPort", config.sshPort || 22);
-  assign("remoteHost", config.remoteHost || "127.0.0.1");
-  assign("gatewayPort", config.gatewayPort || 18789);
-  assign("localPort", config.localPort || 18789);
+  assign("sshPort", config.sshPort || "");
+  assign("remoteHost", config.remoteHost || "");
+  assign("gatewayPort", config.gatewayPort || "");
+  assign("localPort", config.localPort || "");
 });
 
 form.addEventListener("submit", async event => {

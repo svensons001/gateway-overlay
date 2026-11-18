@@ -13,9 +13,23 @@ const setupFile = path.join(__dirname, "setup.html");
 const preloadFile = path.join(__dirname, "preload.js");
 const configFile = () => path.join(app.getPath("userData"), "connection.json");
 
+function defaultConfig() {
+  return { mode: "direct", directUrl: "", sshTarget: "", sshPort: "", remoteHost: "", gatewayPort: "", localPort: "" };
+}
+
 function readConfig() {
-  try { return JSON.parse(fs.readFileSync(configFile(), "utf8")); }
-  catch { return { mode: "direct", directUrl: "http://192.168.1.33:18789", sshTarget: "", sshPort: 22, remoteHost: "127.0.0.1", gatewayPort: 18789, localPort: 18789 }; }
+  try {
+    const stored = JSON.parse(fs.readFileSync(configFile(), "utf8"));
+    if (stored.settingsVersion !== 1) {
+      // Clear connection details saved by the personal prototype before this neutral release.
+      const defaults = defaultConfig();
+      fs.writeFileSync(configFile(), JSON.stringify({ settingsVersion: 1, ...defaults }, null, 2), { mode: 0o600 });
+      return defaults;
+    }
+    return normalizeConfig(stored);
+  } catch {
+    return defaultConfig();
+  }
 }
 
 function normalizeConfig(config) {
@@ -23,16 +37,16 @@ function normalizeConfig(config) {
     mode: config.mode === "ssh" ? "ssh" : "direct",
     directUrl: String(config.directUrl || "").trim(),
     sshTarget: String(config.sshTarget || "").trim(),
-    sshPort: Number(config.sshPort) || 22,
-    remoteHost: String(config.remoteHost || "127.0.0.1").trim(),
-    gatewayPort: Number(config.gatewayPort) || 18789,
-    localPort: Number(config.localPort) || 18789
+    sshPort: config.sshPort === "" || config.sshPort == null ? "" : Number(config.sshPort),
+    remoteHost: String(config.remoteHost || "").trim(),
+    gatewayPort: config.gatewayPort === "" || config.gatewayPort == null ? "" : Number(config.gatewayPort),
+    localPort: config.localPort === "" || config.localPort == null ? "" : Number(config.localPort)
   };
 }
 
 function saveConfig(config) {
   fs.mkdirSync(app.getPath("userData"), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(configFile(), JSON.stringify(config, null, 2), { mode: 0o600 });
+  fs.writeFileSync(configFile(), JSON.stringify({ settingsVersion: 1, ...config }, null, 2), { mode: 0o600 });
 }
 
 function setupMenu() {
@@ -88,15 +102,15 @@ function validPort(port) { return Number.isInteger(port) && port > 0 && port < 6
 function validate(config) {
   if (config.mode === "direct") {
     let parsed;
-    try { parsed = new URL(config.directUrl); } catch { throw new Error("Bitte eine gültige Gateway-URL eingeben, z. B. http://192.168.1.33:18789."); }
+    try { parsed = new URL(config.directUrl); } catch { throw new Error("Bitte deine Gateway-URL eingeben, z. B. http://gateway.local:18789."); }
     if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Nur HTTP- oder HTTPS-Gateway-Adressen werden unterstützt.");
     if (parsed.username || parsed.password || [...parsed.searchParams.keys()].some(key => /token|auth|secret|pass|key/i.test(key))) {
       throw new Error("Bitte keine Zugangsdaten oder Tokens in der URL verwenden. Die Control UI übernimmt die Anmeldung.");
     }
     return;
   }
-  if (!config.sshTarget || config.sshTarget.startsWith("-") || !/^[A-Za-z0-9_.@-]+$/.test(config.sshTarget)) throw new Error("SSH-Ziel fehlt oder enthält nicht unterstützte Zeichen. Nutze z. B. brain@server oder einen SSH-Alias.");
-  if (!/^[A-Za-z0-9_.-]+$/.test(config.remoteHost)) throw new Error("Das entfernte Ziel muss ein Hostname oder eine IPv4-Adresse sein.");
+  if (!config.sshTarget || config.sshTarget.startsWith("-") || !/^[A-Za-z0-9_.@-]+$/.test(config.sshTarget)) throw new Error("SSH-Ziel fehlt oder enthält nicht unterstützte Zeichen. Trage z. B. user@server oder einen SSH-Alias ein.");
+  if (!config.remoteHost || !/^[A-Za-z0-9_.-]+$/.test(config.remoteHost)) throw new Error("Bitte den Gateway-Host aus Sicht des SSH-Servers eintragen, z. B. 127.0.0.1.");
   for (const key of ["sshPort", "gatewayPort", "localPort"]) if (!validPort(config[key])) throw new Error("SSH- und Gateway-Ports müssen zwischen 1 und 65535 liegen.");
 }
 
