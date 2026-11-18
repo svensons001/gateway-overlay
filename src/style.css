@@ -26,4 +26,18 @@ input:focus { border-color: #60c5a6; box-shadow: 0 0 0 3px #60c5a61c; }
 .status.error { color: #ff9d91; }
 .status.success { color: #92e1c4; }
 footer { color: #71818b; text-align: center; font-size: 10px; line-height: 1.6; max-width: 490px; margin: 22px auto 0; }
+.connect:disabled { opacity: .58; cursor: wait; }
+.status.warning { color: #f2cc82; }
+.hostkey-panel { margin-top: 20px; padding: 16px; border: 1px solid #a77a34; border-radius: 12px; background: #2a2419; }
+.hostkey-panel[hidden] { display: none; }
+.hostkey-title { color: #f4d79c; font-size: 14px; font-weight: 750; }
+.fingerprint-label { color: #aab6bd; font-size: 10px; font-weight: 700; letter-spacing: .08em; margin: 14px 0 7px; text-transform: uppercase; }
+.fingerprint { display: block; padding: 11px; border: 1px solid #4a4a3b; border-radius: 7px; background: #12171a; color: #f1e6ca; font-size: 12px; overflow-wrap: anywhere; }
+.confirm-row { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 8px; color: #d3d7d2; font-size: 11px; line-height: 1.5; }
+.confirm-row input { flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0 0; padding: 0; accent-color: #78d7ba; }
+.hostkey-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.hostkey-actions button { border-radius: 7px; padding: 9px 13px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.hostkey-actions .secondary { border: 1px solid #52606a; background: #202b31; color: #d2dbe0; }
+.hostkey-actions .confirm { border: 0; background: #78d7ba; color: #071a16; }
+.hostkey-actions .confirm:disabled, .hostkey-actions button:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 600px) { main { padding: 30px 20px; } form { padding: 18px; } .grid.two { grid-template-columns: 1fr; gap: 0; } }

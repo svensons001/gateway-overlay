@@ -1,13 +1,30 @@
 const form = document.querySelector("#connection");
 const status = document.querySelector("#status");
+const connectButton = document.querySelector(".connect");
 const tabs = [...document.querySelectorAll(".tab")];
+const sshPassword = document.querySelector("#sshPassword");
+const hostKeyPanel = document.querySelector("#hostkey-confirmation");
+const hostKeyFingerprint = document.querySelector("#hostkey-fingerprint");
+const hostKeyNotice = document.querySelector("#hostkey-notice");
+const hostKeyAccepted = document.querySelector("#accept-hostkey");
+const hostKeyAcceptButton = document.querySelector("#hostkey-accept");
+const hostKeyRejectButton = document.querySelector("#hostkey-reject");
 let mode = "direct";
+let pendingHostKeyRequestId = "";
 
 function setMode(value) {
   mode = value;
   tabs.forEach(tab => tab.classList.toggle("selected", tab.dataset.mode === value));
   document.querySelector("#direct-fields").hidden = value !== "direct";
   document.querySelector("#ssh-fields").hidden = value !== "ssh";
+  if (value !== "ssh") {
+    sshPassword.value = "";
+    if (pendingHostKeyRequestId) {
+      window.clowyDesktop.answerHostKey(pendingHostKeyRequestId, false);
+      pendingHostKeyRequestId = "";
+    }
+    hostKeyPanel.hidden = true;
+  }
 }
 
 tabs.forEach(tab => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
@@ -20,32 +37,92 @@ function assign(id, value) {
 window.clowyDesktop.getConfig().then(config => {
   setMode(config.mode || "direct");
   assign("directUrl", config.directUrl || "");
-  assign("sshTarget", config.sshTarget);
+  assign("sshHost", config.sshHost || "");
+  assign("sshUser", config.sshUser || "");
   assign("sshPort", config.sshPort || "");
   assign("remoteHost", config.remoteHost || "");
   assign("gatewayPort", config.gatewayPort || "");
   assign("localPort", config.localPort || "");
 });
 
+window.clowyDesktop.onHostKeyConfirmation(details => {
+  pendingHostKeyRequestId = details.requestId;
+  hostKeyFingerprint.textContent = details.fingerprint;
+  hostKeyNotice.textContent = details.previousFingerprint
+    ? "Der Hostkey unterscheidet sich vom zuvor gespeicherten Wert. Nur bei erwarteter Schlüsselrotation nach unabhängiger Prüfung fortfahren. Bisher: " + details.previousFingerprint
+    : "Neuer Server-Hostkey für " + details.host + ":" + details.port + ". Vergleiche den Fingerprint mit einer vertrauenswürdigen Quelle.";
+  hostKeyAccepted.checked = false;
+  hostKeyRejectButton.disabled = false;
+  hostKeyAcceptButton.disabled = true;
+  hostKeyPanel.hidden = false;
+  status.className = "status warning";
+  status.textContent = "Bitte den angezeigten Server-Hostkey prüfen und ausdrücklich bestätigen oder ablehnen.";
+  hostKeyPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+hostKeyAccepted.addEventListener("change", () => {
+  hostKeyAcceptButton.disabled = !hostKeyAccepted.checked;
+});
+
+hostKeyAcceptButton.addEventListener("click", async () => {
+  if (!pendingHostKeyRequestId || !hostKeyAccepted.checked) return;
+  const requestId = pendingHostKeyRequestId;
+  hostKeyAcceptButton.disabled = true;
+  hostKeyRejectButton.disabled = true;
+  try {
+    const result = await window.clowyDesktop.answerHostKey(requestId, true);
+    if (!result.ok) throw new Error(result.error || "Hostkey konnte nicht gespeichert werden.");
+    pendingHostKeyRequestId = "";
+    hostKeyPanel.hidden = true;
+    status.className = "status";
+    status.textContent = "Hostkey bestätigt. SSH-Anmeldung läuft …";
+  } catch (error) {
+    status.className = "status error";
+    status.textContent = error?.message || "Hostkey-Bestätigung fehlgeschlagen.";
+    hostKeyRejectButton.disabled = false;
+  }
+});
+
+hostKeyRejectButton.addEventListener("click", async () => {
+  if (!pendingHostKeyRequestId) return;
+  const requestId = pendingHostKeyRequestId;
+  pendingHostKeyRequestId = "";
+  hostKeyPanel.hidden = true;
+  hostKeyAccepted.checked = false;
+  await window.clowyDesktop.answerHostKey(requestId, false);
+});
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
+  hostKeyPanel.hidden = true;
   status.className = "status";
-  status.textContent = mode === "ssh" ? "SSH-Tunnel wird geöffnet …" : "Gateway wird geöffnet …";
+  status.textContent = mode === "ssh" ? "SSH-Verbindung wird geöffnet …" : "Gateway wird geöffnet …";
+  connectButton.disabled = true;
+  const numericField = id => {
+    const value = document.querySelector("#" + id).value;
+    return value === "" ? "" : Number(value);
+  };
   const config = {
     mode,
     directUrl: document.querySelector("#directUrl").value,
-    sshTarget: document.querySelector("#sshTarget").value,
-    sshPort: Number(document.querySelector("#sshPort").value),
+    sshHost: document.querySelector("#sshHost").value,
+    sshUser: document.querySelector("#sshUser").value,
+    sshPort: numericField("sshPort"),
     remoteHost: document.querySelector("#remoteHost").value,
-    gatewayPort: Number(document.querySelector("#gatewayPort").value),
-    localPort: Number(document.querySelector("#localPort").value)
+    gatewayPort: numericField("gatewayPort"),
+    localPort: numericField("localPort")
   };
+  let password = mode === "ssh" ? sshPassword.value : "";
+  sshPassword.value = "";
   try {
-    await window.clowyDesktop.connect(config);
+    await window.clowyDesktop.connect(config, password);
     status.className = "status success";
     status.textContent = "Verbunden. Die Gateway-Oberfläche öffnet sich in einem eigenen Fenster.";
   } catch (error) {
     status.className = "status error";
     status.textContent = error?.message || "Verbindung fehlgeschlagen.";
+  } finally {
+    password = "";
+    connectButton.disabled = false;
   }
 });
