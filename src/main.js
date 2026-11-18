@@ -119,6 +119,27 @@ function openGateway(url) {
     shell.openExternal(target);
     return { action: "deny" };
   });
+  gatewayWindow.webContents.on("did-finish-load", () => {
+    if (!gatewayWindow || gatewayWindow.isDestroyed()) return;
+    gatewayWindow.webContents.insertCSS(`
+      #clowy-chat-frontend-button {
+        position: fixed !important;
+        right: 20px !important;
+        bottom: 20px !important;
+        z-index: 2147483647 !important;
+        border: 1px solid rgba(255,255,255,.18) !important;
+        border-radius: 999px !important;
+        padding: 12px 18px !important;
+        color: #fff !important;
+        background: #6d5dfc !important;
+        box-shadow: 0 8px 28px rgba(0,0,0,.32) !important;
+        font: 600 14px/1.2 system-ui, sans-serif !important;
+        cursor: pointer !important;
+      }
+      #clowy-chat-frontend-button:hover { background: #5948ea !important; }
+      #clowy-chat-frontend-button:focus-visible { outline: 3px solid #b9b2ff !important; outline-offset: 3px !important; }
+    `).catch(() => {});
+  });
   gatewayWindow.loadURL(url);
   gatewayWindow.on("closed", () => { gatewayWindow = null; stopTunnel(); });
 }
