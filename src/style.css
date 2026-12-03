@@ -3,7 +3,7 @@
 body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 15% 0%, #1e3541 0, transparent 43%), #10151d; }
 main { max-width: 610px; margin: 0 auto; padding: 54px 42px 35px; }
 .brand { display: flex; gap: 17px; align-items: center; margin-bottom: 18px; }
-.mark { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 17px; color: #081317; background: linear-gradient(145deg, #a2f0d5, #4bb79a); font-weight: 850; font-size: 30px; box-shadow: 0 8px 30px #43b99730; }
+.mark { display: block; width: 54px; height: 54px; flex: 0 0 54px; object-fit: cover; border-radius: 14px; box-shadow: 0 8px 30px #43b99730; }
 .eyebrow { color: #7da99e; font-size: 10px; font-weight: 800; letter-spacing: .2em; margin-bottom: 4px; }
 h1 { font-size: 25px; margin: 0; letter-spacing: -.035em; }
 .intro { color: #aebcc8; font-size: 14px; line-height: 1.55; margin: 0 0 28px; max-width: 485px; }

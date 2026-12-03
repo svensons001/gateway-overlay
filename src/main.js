@@ -17,13 +17,13 @@ const preloadFile = path.join(__dirname, "preload.js");
 const configFile = () => path.join(app.getPath("userData"), "connection.json");
 const knownHostsFile = () => path.join(app.getPath("userData"), "known-hosts.json");
 
-const SETTINGS_VERSION = 4;
+const SETTINGS_VERSION = 6;
 
 function defaultConfig() {
   return {
-    target: "gateway", mode: "direct", gatewayUrl: "", coreUrl: "",
-    sshHost: "", sshUser: "", sshPort: "", remoteHost: "",
-    gatewayPort: "", corePort: 4317, localPort: ""
+    target: "gateway", mode: "direct", gatewayUrl: "https://chatoc.sven79.de/", coreUrl: "",
+    sshHost: "", sshUser: "", sshPort: 22, remoteHost: "127.0.0.1",
+    gatewayPort: 18789, corePort: 4317, localPort: 18790
   };
 }
 
@@ -31,11 +31,35 @@ function readConfig() {
   try {
     const stored = JSON.parse(fs.readFileSync(configFile(), "utf8"));
     if (stored.settingsVersion === SETTINGS_VERSION) return normalizeConfig(stored);
+    if (stored.settingsVersion === 5) {
+      const wasBundledHomeDefault = stored.target === "gateway" && stored.mode === "ssh" &&
+        stored.sshHost === "192.168.1.33" && stored.sshUser === "brain" && !stored.gatewayUrl;
+      const migrated = wasBundledHomeDefault ? defaultConfig() : normalizeConfig(stored);
+      saveConfig(migrated);
+      return migrated;
+    }
+    if (stored.settingsVersion === 4) {
+      const defaults = defaultConfig();
+      const hasExistingConnection = Boolean(stored.gatewayUrl || stored.coreUrl || stored.sshHost);
+      const migrated = normalizeConfig(hasExistingConnection ? {
+        ...defaults,
+        ...stored,
+        sshHost: stored.sshHost || defaults.sshHost,
+        sshUser: stored.sshUser || defaults.sshUser,
+        sshPort: stored.sshPort || defaults.sshPort,
+        remoteHost: stored.remoteHost || defaults.remoteHost,
+        gatewayPort: stored.gatewayPort || defaults.gatewayPort,
+        corePort: stored.corePort || defaults.corePort,
+        localPort: stored.localPort || defaults.localPort
+      } : defaults);
+      saveConfig(migrated);
+      return migrated;
+    }
     if (stored.settingsVersion === 3) {
       return normalizeConfig({
         ...stored,
         target: "gateway",
-        gatewayUrl: stored.directUrl || "",
+        gatewayUrl: stored.directUrl || defaultConfig().gatewayUrl,
         coreUrl: "",
         corePort: 4317
       });
@@ -525,6 +549,32 @@ async function waitForClawClipCore(baseUrl) {
   throw new Error("ClawClip Core ist über die Verbindung nicht gesund erreichbar (" + lastStatus + "). Prüfe Dienst, Port und Tunnel.");
 }
 
+async function getClawClipUiUrl(baseUrl) {
+  const uiUrl = new URL("/review", baseUrl);
+  try {
+    const response = await fetch(uiUrl, { redirect: "error", signal: AbortSignal.timeout(4000) });
+    const contentType = response.headers.get("content-type") || "";
+    if (response.ok && contentType.includes("text/html")) return uiUrl.toString();
+    if (response.status === 404) {
+      const reviewerApiUrl = new URL("/api/v1/human/task-proposals?projectId=clowy-readiness-probe&limit=1", baseUrl);
+      let reviewerApiStatus = 0;
+      try {
+        const apiResponse = await fetch(reviewerApiUrl, { redirect: "error", signal: AbortSignal.timeout(3000) });
+        reviewerApiStatus = apiResponse.status;
+      } catch {}
+      if (reviewerApiStatus === 404) {
+        throw new Error("Der ClawClip Core ist erreichbar, stellt aber nur die Agent-API bereit. Die Reviewer-Oberfläche (/review) und Human-API (/api/v1/human/task-proposals) fehlen auf dem Server. Ein AppImage-Update allein kann diese Core-Routen nicht hinzufügen; der Core-Server muss aktualisiert werden.");
+      }
+      throw new Error("Der ClawClip Core besitzt Reviewer-API-Routen, aber keine Weboberfläche unter /review. Bitte die passende Core-Version bereitstellen.");
+    }
+    throw new Error("Die ClawClip-Core-Oberfläche ist nicht verfügbar (HTTP " + response.status + ").");
+  } catch (error) {
+    if (error && error.message && error.message.includes("Der ClawClip Core ist erreichbar")) throw error;
+    if (error && error.message && error.message.includes("Der ClawClip Core besitzt")) throw error;
+    throw new Error("ClawClip-Core-Oberfläche unter /review nicht erreichbar. Prüfe Core, Tunnel und Verbindung.");
+  }
+}
+
 ipcMain.handle("connection:connect", async (event, input, password) => {
   if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");
   const config = normalizeConfig(input || {});
@@ -550,16 +600,22 @@ ipcMain.handle("connection:connect", async (event, input, password) => {
     if (config.target === "clawclip") {
       try {
         await waitForClawClipCore(forwardedUrl);
+        openGateway(await getClawClipUiUrl(forwardedUrl), config.target);
       } catch (error) {
         stopTunnel();
         throw error;
       }
+    } else {
+      openGateway(forwardedUrl, config.target);
     }
-    openGateway(forwardedUrl, config.target);
   } else {
     stopTunnel();
-    if (config.target === "clawclip") await waitForClawClipCore(targetUrl);
-    openGateway(targetUrl, config.target);
+    if (config.target === "clawclip") {
+      await waitForClawClipCore(targetUrl);
+      openGateway(await getClawClipUiUrl(targetUrl), config.target);
+    } else {
+      openGateway(targetUrl, config.target);
+    }
   }
   return { ok: true };
 });

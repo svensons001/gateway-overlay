@@ -9,7 +9,7 @@
 </head>
 <body>
 <main>
-  <div class="brand"><div class="mark">C</div><div><div class="eyebrow">CLOWY DESKTOP</div><h1 id="page-title">OpenClaw Gateway verbinden</h1></div></div>
+  <div class="brand"><img class="mark" src="../assets/oc_chat_logo.png" alt="OC Chat"><div><div class="eyebrow">OC CHAT · CLOWY DESKTOP</div><h1 id="page-title">OpenClaw Gateway verbinden</h1></div></div>
   <p class="intro" id="intro-copy">Öffne die OpenClaw Control UI oder ClawClip Core als Desktop-Fenster. Gateway- und Core-Anmeldung erfolgen jeweils im Ziel.</p>
   <form id="connection" autocomplete="off">
     <div class="target-tabs" role="tablist" aria-label="Dienst auswählen">
@@ -22,13 +22,13 @@
     </div>
     <section id="direct-gateway">
       <label for="gatewayUrl">Gateway-Adresse</label>
-      <input id="gatewayUrl" type="url" placeholder="http://gateway.local:18789" autocomplete="url">
+      <input id="gatewayUrl" type="url" placeholder="https://chatoc.sven79.de/" autocomplete="url">
       <p class="hint">Öffne die Control UI direkt oder über den vorhandenen SSH-Tunnel.</p>
     </section>
     <section id="direct-clawclip" hidden>
       <label for="coreUrl">Lokale ClawClip-Core-Adresse</label>
       <input id="coreUrl" type="url" placeholder="http://127.0.0.1:4317/" autocomplete="url">
-      <p class="hint">Direktzugriff ist auf Loopback beschränkt. Für einen entfernten Core nutze den SSH-Tunnel; der Core muss dort an 127.0.0.1 lauschen.</p>
+      <p class="hint">Direktzugriff ist auf Loopback beschränkt. Clowy öffnet automatisch die Core-Oberfläche unter /review. Für einen entfernten Core nutze den SSH-Tunnel; der Core muss dort an 127.0.0.1 lauschen und die Reviewer-Oberfläche bereitstellen.</p>
     </section>
     <section id="ssh-fields" hidden>
       <div class="grid two">
@@ -41,7 +41,7 @@
       </div>
       <div class="grid two">
         <div><label for="remotePort" id="remotePortLabel">Gateway-Port am Server</label><input id="remotePort" type="number" min="1" max="65535" placeholder="18789"></div>
-        <div><label for="localPort">Lokaler Tunnel-Port</label><input id="localPort" type="number" min="1" max="65535" placeholder="Freien Port wählen"></div>
+        <div><label for="localPort">Lokaler Tunnel-Port</label><input id="localPort" type="number" min="1" max="65535" placeholder="18790"></div>
       </div>
       <label for="sshPassword">SSH-Kontopasswort (optional)</label>
       <input id="sshPassword" type="password" autocomplete="off" placeholder="Nur für diesen Verbindungsversuch">
@@ -57,7 +57,7 @@
           <button id="hostkey-accept" type="button" class="confirm" disabled>Hostkey akzeptieren</button>
         </div>
       </aside>
-      <p class="hint">Der Tunnel wird erst nach Klick auf „Verbinden“ aufgebaut, bindet nur an 127.0.0.1 und endet beim Schließen des Gateway-Fensters oder der App. Beim ersten Kontakt muss der SSH-Fingerprint bestätigt werden; Änderungen erfordern eine erneute Prüfung.</p>
+      <p class="hint">Gateway nutzt standardmäßig die HTTPS-Adresse chatoc.sven79.de mit eigener Anmeldung pro Benutzer. Der SSH-Tunnel ist optional und verwendet pro Betriebssystemkonto die lokale OpenSSH-Konfiguration; trage dort deinen SSH-Server und Benutzernamen ein. Kein Benutzer, Schlüssel oder Passwort ist im AppImage hinterlegt. Von außerhalb des Heimnetzes muss ein erreichbarer HTTPS-Gateway-Endpunkt bzw. für SSH/Core ein VPN oder erreichbarer SSH-Server vorhanden sein. Hostkey beim ersten SSH-Kontakt unabhängig prüfen.</p>
     </section>
     <button class="connect" type="submit"><span>Verbinden</span><span aria-hidden="true">↗</span></button>
     <div id="status" class="status" role="status" aria-live="polite"></div>

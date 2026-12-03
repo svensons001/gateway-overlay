@@ -1,6 +1,6 @@
 {
   "name": "clowy-gateway-desktop",
-  "version": "0.8.3",
+  "version": "0.8.6",
   "description": "Linux desktop access to OpenClaw Gateway and ClawClip Core, with optional OpenSSH forwarding.",
   "main": "src/main.js",
   "author": "Clowy von OpenClaw",
@@ -19,13 +19,14 @@
     "productName": "Clowy Desktop",
     "publish": [],
     "directories": {
-      "output": "../../artifacts/clowy-gateway-desktop/0.8.3"
+      "output": "../../artifacts/clowy-gateway-desktop/0.8.6"
     },
     "asarUnpack": [
       "src/ssh-askpass.js"
     ],
     "files": [
       "src/**/*",
+      "assets/oc_chat_logo.png",
       "package.json"
     ],
     "linux": {
@@ -33,7 +34,7 @@
         "AppImage"
       ],
       "category": "Network;WebBrowser;",
-      "icon": "assets/clowy-icon.png",
+      "icon": "assets/oc_chat_logo.png",
       "syncDesktopName": true,
       "artifactName": "Clowy-Desktop-${version}-${arch}.AppImage"
     }
