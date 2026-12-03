@@ -1,7 +1,8 @@
 const form = document.querySelector("#connection");
 const status = document.querySelector("#status");
 const connectButton = document.querySelector(".connect");
-const tabs = [...document.querySelectorAll(".tab")];
+const modeTabs = [...document.querySelectorAll(".tab")];
+const targetTabs = [...document.querySelectorAll(".target-tab")];
 const sshPassword = document.querySelector("#sshPassword");
 const hostKeyPanel = document.querySelector("#hostkey-confirmation");
 const hostKeyFingerprint = document.querySelector("#hostkey-fingerprint");
@@ -9,13 +10,20 @@ const hostKeyNotice = document.querySelector("#hostkey-notice");
 const hostKeyAccepted = document.querySelector("#accept-hostkey");
 const hostKeyAcceptButton = document.querySelector("#hostkey-accept");
 const hostKeyRejectButton = document.querySelector("#hostkey-reject");
+const remoteHost = document.querySelector("#remoteHost");
+const remotePort = document.querySelector("#remotePort");
 let mode = "direct";
+let target = "gateway";
+let gatewayRemoteHost = "";
+let gatewayPort = "";
+let corePort = 4317;
 let pendingHostKeyRequestId = "";
 
 function setMode(value) {
   mode = value;
-  tabs.forEach(tab => tab.classList.toggle("selected", tab.dataset.mode === value));
-  document.querySelector("#direct-fields").hidden = value !== "direct";
+  modeTabs.forEach(tab => tab.classList.toggle("selected", tab.dataset.mode === value));
+  document.querySelector("#direct-gateway").hidden = value !== "direct" || target !== "gateway";
+  document.querySelector("#direct-clawclip").hidden = value !== "direct" || target !== "clawclip";
   document.querySelector("#ssh-fields").hidden = value !== "ssh";
   if (value !== "ssh") {
     sshPassword.value = "";
@@ -27,7 +35,47 @@ function setMode(value) {
   }
 }
 
-tabs.forEach(tab => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
+function captureTargetFields() {
+  if (target === "gateway") {
+    gatewayRemoteHost = remoteHost.value;
+    gatewayPort = remotePort.value;
+  } else {
+    corePort = remotePort.value === "" ? 4317 : Number(remotePort.value);
+  }
+}
+
+function setTarget(value, preserveCurrent = true) {
+  if (preserveCurrent) captureTargetFields();
+  target = value === "clawclip" ? "clawclip" : "gateway";
+  targetTabs.forEach(tab => tab.classList.toggle("selected", tab.dataset.target === target));
+  document.querySelector("#page-title").textContent = target === "clawclip"
+    ? "ClawClip Core verbinden"
+    : "OpenClaw Gateway verbinden";
+  document.querySelector("#intro-copy").textContent = target === "clawclip"
+    ? "Öffne die ClawClip-Core-Oberfläche. Ein entfernter Core wird sicher über einen SSH-Tunnel erreicht."
+    : "Öffne die OpenClaw Control UI als Desktop-Fenster. Gateway-Pairing erfolgt im Ziel.";
+  if (target === "clawclip") {
+    remoteHost.value = "127.0.0.1";
+    remoteHost.readOnly = true;
+    remoteHost.setAttribute("aria-readonly", "true");
+    document.querySelector("#remoteHostLabel").textContent = "Core-Listener am SSH-Server";
+    document.querySelector("#remotePortLabel").textContent = "ClawClip-Core-Port am Server";
+    remotePort.value = corePort || 4317;
+    remotePort.placeholder = "4317";
+  } else {
+    remoteHost.readOnly = false;
+    remoteHost.removeAttribute("aria-readonly");
+    document.querySelector("#remoteHostLabel").textContent = "Gateway-Ziel am Server";
+    document.querySelector("#remotePortLabel").textContent = "Gateway-Port am Server";
+    remoteHost.value = gatewayRemoteHost;
+    remotePort.value = gatewayPort;
+    remotePort.placeholder = "18789";
+  }
+  setMode(mode);
+}
+
+modeTabs.forEach(tab => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
+targetTabs.forEach(tab => tab.addEventListener("click", () => setTarget(tab.dataset.target)));
 
 function assign(id, value) {
   const el = document.getElementById(id);
@@ -35,14 +83,17 @@ function assign(id, value) {
 }
 
 window.clowyDesktop.getConfig().then(config => {
-  setMode(config.mode || "direct");
-  assign("directUrl", config.directUrl || "");
+  gatewayRemoteHost = config.remoteHost || "";
+  gatewayPort = config.gatewayPort || "";
+  corePort = config.corePort || 4317;
+  assign("gatewayUrl", config.gatewayUrl || "");
+  assign("coreUrl", config.coreUrl || "");
   assign("sshHost", config.sshHost || "");
   assign("sshUser", config.sshUser || "");
   assign("sshPort", config.sshPort || "");
-  assign("remoteHost", config.remoteHost || "");
-  assign("gatewayPort", config.gatewayPort || "");
   assign("localPort", config.localPort || "");
+  setTarget(config.target || "gateway", false);
+  setMode(config.mode || "direct");
 });
 
 window.clowyDesktop.onHostKeyConfirmation(details => {
@@ -94,22 +145,27 @@ hostKeyRejectButton.addEventListener("click", async () => {
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
+  captureTargetFields();
   hostKeyPanel.hidden = true;
   status.className = "status";
-  status.textContent = mode === "ssh" ? "SSH-Verbindung wird geöffnet …" : "Gateway wird geöffnet …";
+  const serviceName = target === "clawclip" ? "ClawClip Core" : "Gateway";
+  status.textContent = mode === "ssh" ? "SSH-Tunnel für " + serviceName + " wird geöffnet …" : serviceName + " wird geöffnet …";
   connectButton.disabled = true;
   const numericField = id => {
     const value = document.querySelector("#" + id).value;
     return value === "" ? "" : Number(value);
   };
   const config = {
+    target,
     mode,
-    directUrl: document.querySelector("#directUrl").value,
+    gatewayUrl: document.querySelector("#gatewayUrl").value,
+    coreUrl: document.querySelector("#coreUrl").value,
     sshHost: document.querySelector("#sshHost").value,
     sshUser: document.querySelector("#sshUser").value,
     sshPort: numericField("sshPort"),
-    remoteHost: document.querySelector("#remoteHost").value,
-    gatewayPort: numericField("gatewayPort"),
+    remoteHost: target === "clawclip" ? "127.0.0.1" : gatewayRemoteHost,
+    gatewayPort: gatewayPort === "" ? "" : Number(gatewayPort),
+    corePort: corePort === "" ? 4317 : Number(corePort),
     localPort: numericField("localPort")
   };
   let password = mode === "ssh" ? sshPassword.value : "";
@@ -117,7 +173,9 @@ form.addEventListener("submit", async event => {
   try {
     await window.clowyDesktop.connect(config, password);
     status.className = "status success";
-    status.textContent = "Verbunden. Die Gateway-Oberfläche öffnet sich in einem eigenen Fenster.";
+    status.textContent = target === "clawclip"
+      ? "ClawClip Core ist erreichbar. Die Oberfläche öffnet sich in einem eigenen Fenster."
+      : "Verbunden. Die Gateway-Oberfläche öffnet sich in einem eigenen Fenster.";
   } catch (error) {
     status.className = "status error";
     status.textContent = error?.message || "Verbindung fehlgeschlagen.";

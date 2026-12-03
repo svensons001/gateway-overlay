@@ -17,22 +17,32 @@ const preloadFile = path.join(__dirname, "preload.js");
 const configFile = () => path.join(app.getPath("userData"), "connection.json");
 const knownHostsFile = () => path.join(app.getPath("userData"), "known-hosts.json");
 
+const SETTINGS_VERSION = 4;
+
 function defaultConfig() {
   return {
-    mode: "direct", directUrl: "", sshHost: "", sshUser: "", sshPort: "",
-    remoteHost: "", gatewayPort: "", localPort: ""
+    target: "gateway", mode: "direct", gatewayUrl: "", coreUrl: "",
+    sshHost: "", sshUser: "", sshPort: "", remoteHost: "",
+    gatewayPort: "", corePort: 4317, localPort: ""
   };
 }
 
 function readConfig() {
   try {
     const stored = JSON.parse(fs.readFileSync(configFile(), "utf8"));
-    if (stored.settingsVersion !== 3) {
-      const defaults = defaultConfig();
-      fs.writeFileSync(configFile(), JSON.stringify({ settingsVersion: 3, ...defaults }, null, 2), { mode: 0o600 });
-      return defaults;
+    if (stored.settingsVersion === SETTINGS_VERSION) return normalizeConfig(stored);
+    if (stored.settingsVersion === 3) {
+      return normalizeConfig({
+        ...stored,
+        target: "gateway",
+        gatewayUrl: stored.directUrl || "",
+        coreUrl: "",
+        corePort: 4317
+      });
     }
-    return normalizeConfig(stored);
+    const defaults = defaultConfig();
+    saveConfig(defaults);
+    return defaults;
   } catch {
     return defaultConfig();
   }
@@ -41,20 +51,23 @@ function readConfig() {
 function normalizeConfig(config) {
   const numberOrBlank = value => value === "" || value == null ? "" : Number(value);
   return {
+    target: config.target === "clawclip" ? "clawclip" : "gateway",
     mode: config.mode === "ssh" ? "ssh" : "direct",
-    directUrl: String(config.directUrl || "").trim(),
+    gatewayUrl: String(config.gatewayUrl || config.directUrl || "").trim(),
+    coreUrl: String(config.coreUrl || "").trim(),
     sshHost: String(config.sshHost || "").trim(),
     sshUser: String(config.sshUser || "").trim(),
     sshPort: numberOrBlank(config.sshPort),
     remoteHost: String(config.remoteHost || "").trim(),
     gatewayPort: numberOrBlank(config.gatewayPort),
+    corePort: numberOrBlank(config.corePort == null ? 4317 : config.corePort),
     localPort: numberOrBlank(config.localPort)
   };
 }
 
 function saveConfig(config) {
   fs.mkdirSync(app.getPath("userData"), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(configFile(), JSON.stringify({ settingsVersion: 3, ...config }, null, 2), { mode: 0o600 });
+  fs.writeFileSync(configFile(), JSON.stringify({ settingsVersion: SETTINGS_VERSION, ...config }, null, 2), { mode: 0o600 });
 }
 
 function readKnownHosts() {
@@ -88,7 +101,7 @@ function saveKnownHost(hostId, key) {
 
 function setupMenu() {
   const template = [
-    { label: "OpenClaw Gateway Chat", submenu: [
+    { label: "Clowy Desktop", submenu: [
       { label: "Verbindung konfigurieren…", click: openSetup },
       { type: "separator" },
       { role: "quit" }
@@ -119,17 +132,25 @@ function openSetup() {
   setupWindow.on("closed", () => { setupWindow = null; });
 }
 
-function openGateway(url) {
+let activeTarget = "gateway";
+
+function openGateway(url, target = "gateway") {
+  activeTarget = target;
+  const title = target === "clawclip" ? "ClawClip Core" : "OpenClaw Gateway Chat";
   if (gatewayWindow && !gatewayWindow.isDestroyed()) {
+    gatewayWindow.setTitle(title);
     gatewayWindow.loadURL(url);
     gatewayWindow.focus();
     return;
   }
   gatewayWindow = new BrowserWindow({
     width: 1440, height: 960, minWidth: 900, minHeight: 650,
-    title: "OpenClaw Gateway Chat",
+    title,
     backgroundColor: "#10151d",
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+    webPreferences: {
+      ...(target === "clawclip" ? { partition: "persist:clawclip-core" } : {}),
+      contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false
+    }
   });
   gatewayWindow.webContents.setWindowOpenHandler(({ url: target }) => {
     shell.openExternal(target);
@@ -137,30 +158,51 @@ function openGateway(url) {
   });
   gatewayWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, failedUrl, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
-    dialog.showErrorBox("Gateway-Seite konnte nicht geladen werden",
+    dialog.showErrorBox(activeTarget === "clawclip" ? "ClawClip Core konnte nicht geladen werden" : "Gateway-Seite konnte nicht geladen werden",
       errorDescription + " (Fehler " + errorCode + ")\n\n" + failedUrl +
-      "\n\nPrüfe, ob Gateway-Adresse, Tunnel und Gateway-Dienst erreichbar sind.");
+      (activeTarget === "clawclip"
+        ? "\n\nPrüfe, ob ClawClip Core, Tunnel und Anmeldung erreichbar sind."
+        : "\n\nPrüfe, ob Gateway-Adresse, Tunnel und Gateway-Dienst erreichbar sind."));
   });
   gatewayWindow.loadURL(url);
-  gatewayWindow.on("closed", () => { gatewayWindow = null; stopTunnel(); });
+  gatewayWindow.on("closed", () => { gatewayWindow = null; activeTarget = "gateway"; stopTunnel(); });
 }
 
 function validPort(port) { return Number.isInteger(port) && port > 0 && port < 65536; }
 
+function remoteServicePort(config) {
+  return config.target === "clawclip" ? config.corePort : config.gatewayPort;
+}
+
 function validate(config) {
   if (config.mode === "direct") {
     let parsed;
-    try { parsed = new URL(config.directUrl); } catch { throw new Error("Bitte deine Gateway-URL eingeben, z. B. http://gateway.local:18789."); }
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Nur HTTP- oder HTTPS-Gateway-Adressen werden unterstützt.");
+    const directUrl = config.target === "clawclip" ? config.coreUrl : config.gatewayUrl;
+    try {
+      parsed = new URL(directUrl);
+    } catch {
+      throw new Error(config.target === "clawclip"
+        ? "Bitte eine lokale ClawClip-Core-Adresse eingeben, z. B. http://127.0.0.1:4317/."
+        : "Bitte deine Gateway-URL eingeben, z. B. http://gateway.local:18789.");
+    }
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Nur HTTP- oder HTTPS-Adressen werden unterstützt.");
     if (parsed.username || parsed.password || [...parsed.searchParams.keys()].some(key => /token|auth|secret|pass|key/i.test(key))) {
-      throw new Error("Bitte keine Zugangsdaten oder Tokens in der URL verwenden. Die Control UI übernimmt die Anmeldung.");
+      throw new Error("Bitte keine Zugangsdaten oder Tokens in der URL verwenden. Die Anwendung übernimmt die Anmeldung.");
+    }
+    if (config.target === "clawclip" && !["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname)) {
+      throw new Error("Direkter ClawClip-Zugriff ist nur über Loopback erlaubt. Für entfernte Cores bitte den SSH-Tunnel verwenden.");
     }
     return;
   }
   if (!config.sshHost || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(config.sshHost)) throw new Error("Bitte SSH-Servername oder IP-Adresse eintragen.");
   if (!config.sshUser || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(config.sshUser)) throw new Error("Bitte den SSH-Benutzernamen eintragen.");
-  if (!config.remoteHost || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(config.remoteHost)) throw new Error("Bitte den Gateway-Host aus Sicht des SSH-Servers eintragen.");
-  for (const key of ["sshPort", "gatewayPort", "localPort"]) if (!validPort(config[key])) throw new Error("SSH- und Gateway-Ports müssen zwischen 1 und 65535 liegen.");
+  if (!config.remoteHost || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(config.remoteHost)) throw new Error("Bitte den Zielhost aus Sicht des SSH-Servers eintragen.");
+  if (config.target === "clawclip" && config.remoteHost !== "127.0.0.1") {
+    throw new Error("Der entfernte ClawClip Core muss auf dem SSH-Zielhost an 127.0.0.1 lauschen.");
+  }
+  if (!validPort(config.sshPort) || !validPort(remoteServicePort(config)) || !validPort(config.localPort)) {
+    throw new Error("SSH-, Dienst- und lokale Tunnel-Ports müssen zwischen 1 und 65535 liegen.");
+  }
 }
 
 function requestHostKeyConfirmation(webContents, hostId, host, port, key, previousFingerprint) {
@@ -387,7 +429,7 @@ async function startTunnel(config, password, webContents) {
     "-o", "GlobalKnownHostsFile=/dev/null",
     "-o", "HostKeyAlgorithms=" + opensshHostKeyAlgorithms(key.keyType),
     "-o", "BatchMode=" + (password ? "no" : "yes"),
-    "-L", "127.0.0.1:" + config.localPort + ":" + config.remoteHost + ":" + config.gatewayPort,
+    "-L", "127.0.0.1:" + config.localPort + ":" + config.remoteHost + ":" + remoteServicePort(config),
     "-p", String(config.sshPort),
     "-l", config.sshUser,
     "--", config.sshHost
@@ -451,7 +493,8 @@ async function startTunnel(config, password, webContents) {
       sshProcess = null;
       cleanupAskpass();
       if (gatewayWindow && !gatewayWindow.isDestroyed()) {
-        dialog.showErrorBox("SSH-Tunnel unterbrochen", "Die SSH-Verbindung wurde beendet.\n\n" + explainOpenSshFailure(stderr, code == null ? signal : code));
+        const name = activeTarget === "clawclip" ? "ClawClip-Core-Tunnel" : "Gateway-Tunnel";
+        dialog.showErrorBox(name + " unterbrochen", "Die SSH-Verbindung wurde beendet.\n\n" + explainOpenSshFailure(stderr, code == null ? signal : code));
       }
     });
     const timeout = setTimeout(() => {
@@ -465,12 +508,37 @@ ipcMain.handle("connection:get", event => {
   return readConfig();
 });
 
+async function waitForClawClipCore(baseUrl) {
+  const healthUrl = new URL("/healthz", baseUrl);
+  let lastStatus = "";
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      const response = await fetch(healthUrl, { redirect: "error", signal: AbortSignal.timeout(2000) });
+      const body = await response.json().catch(() => null);
+      if (response.ok && body && body.status === "ok") return;
+      lastStatus = "HTTP " + response.status;
+    } catch (error) {
+      lastStatus = error && error.name === "TimeoutError" ? "Zeitüberschreitung" : "keine Core-Antwort";
+    }
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  throw new Error("ClawClip Core ist über die Verbindung nicht gesund erreichbar (" + lastStatus + "). Prüfe Dienst, Port und Tunnel.");
+}
+
 ipcMain.handle("connection:connect", async (event, input, password) => {
   if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");
   const config = normalizeConfig(input || {});
   let sshPassword = typeof password === "string" ? password : "";
   validate(config);
+  if (gatewayWindow && !gatewayWindow.isDestroyed() && activeTarget !== config.target) {
+    const previousWindow = gatewayWindow;
+    gatewayWindow = null;
+    previousWindow.removeAllListeners("closed");
+    previousWindow.destroy();
+    stopTunnel();
+  }
   saveConfig(config);
+  const targetUrl = config.target === "clawclip" ? config.coreUrl : config.gatewayUrl;
   if (config.mode === "ssh") {
     try {
       await startTunnel(config, sshPassword, event.sender);
@@ -478,10 +546,20 @@ ipcMain.handle("connection:connect", async (event, input, password) => {
       // Password is deliberately not part of the saved connection profile.
       sshPassword = "";
     }
-    openGateway("http://127.0.0.1:" + config.localPort);
+    const forwardedUrl = "http://127.0.0.1:" + config.localPort + "/";
+    if (config.target === "clawclip") {
+      try {
+        await waitForClawClipCore(forwardedUrl);
+      } catch (error) {
+        stopTunnel();
+        throw error;
+      }
+    }
+    openGateway(forwardedUrl, config.target);
   } else {
     stopTunnel();
-    openGateway(config.directUrl);
+    if (config.target === "clawclip") await waitForClawClipCore(targetUrl);
+    openGateway(targetUrl, config.target);
   }
   return { ok: true };
 });

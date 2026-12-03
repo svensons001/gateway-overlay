@@ -1,40 +1,44 @@
-# OpenClaw Gateway Chat
+# Clowy Desktop
 
-A small Linux desktop wrapper for the existing OpenClaw Control UI. It supports a direct Gateway URL or an SSH tunnel, without an OpenClaw plugin or relay. The SSH tunnel starts only after you submit a connection and ends when its Gateway window closes or the app quits. It never asks for or stores a Gateway token.
+Clowy Desktop opens either the OpenClaw Gateway Control UI or the ClawClip Core UI in a sandboxed Electron window. For remote services it can create an on-demand SSH local forward with the host's OpenSSH client. The ClawClip Core remains a separate service; its OpenClaw plugin remains installed on the Gateway host and accesses the Core API there.
 
 ## Build an AppImage
 
 Requirements: Node.js 20+, npm, and an x86_64 Linux build host.
 
-```sh
-npm install
-npm run dist:appimage
-```
+    npm ci
+    npm run dist:appimage
 
-The AppImage is named `OpenClaw-Gateway-Chat-0.8.2-x86_64.AppImage` and is written to `../../artifacts/clowy-gateway-desktop/0.8.2/` relative to this project.
+The artifact is named Clowy-Desktop-0.8.3-x86_64.AppImage and is written to ../../artifacts/clowy-gateway-desktop/0.8.3/ relative to this project.
 
-## Connect directly
+## OpenClaw Gateway
 
-Select **Direkt** and enter your own Control UI URL. No Gateway address is preconfigured.
+Select OpenClaw Gateway, then choose Direkt or SSH-Tunnel. Direct mode opens the supplied HTTP(S) Control UI URL. SSH mode forwards the selected Gateway host/port as seen from the SSH server and binds the local port only to 127.0.0.1. The existing Gateway pairing/authentication flow runs inside the Gateway window.
 
-## Connect through SSH
+## ClawClip Core
 
-Select **SSH-Tunnel** and fill in the SSH server, username, SSH port, Gateway host and port as seen from the SSH server, and a free local port. All connection fields start blank; placeholder examples are hints only.
+Select ClawClip Core. Direct mode accepts loopback addresses only, e.g. http://127.0.0.1:4317/. For a Core on a separate host, select SSH-Tunnel. The remote destination is fixed to 127.0.0.1 on that SSH host, with Core port 4317 by default; the local forward binds only to 127.0.0.1.
 
-The tunnel is created by the system OpenSSH client, not a bundled SSH library. OpenSSH therefore uses the normal `~/.ssh/config`, private-key files, and SSH agent. An optional SSH password can be entered for that connection attempt; a short-lived local askpass bridge passes it from memory to OpenSSH without putting it in command-line arguments or saved settings.
+Before opening the Core window, the desktop app checks the Core health endpoint through the chosen connection. The app does not install or enable the OpenClaw plugin, migrate the Core, or manage its credentials. Human login and authorization remain the Core's responsibility. The agent plugin and Core integration credential stay on their Gateway/Core host. Proposal/review functions appear only when that host has the matching Core schema/API and plugin deployment.
 
-On first connection, the app scans and displays the server host-key SHA-256 fingerprint. Compare it with a trusted source before ticking the confirmation box. The selected key is stored in an app-specific OpenSSH known-hosts file; a changed fingerprint requires another explicit review and confirmation. The host-key confirmation is distinct from authorizing a client public key in the SSH server's `authorized_keys`.
+## SSH authentication and host-key verification
 
-The local forward binds only to `127.0.0.1`. Closing the OpenClaw Gateway window closes the on-demand SSH tunnel. The app waits until OpenSSH confirms that the local forward is listening before opening the Gateway window. Connection failures are surfaced in the setup window or a dialog instead of leaving a silent dark Gateway window.
+The tunnel uses the system OpenSSH client, not a bundled SSH library. It honors the user's normal SSH configuration, key files, and SSH agent. An optional SSH account password may be entered for one connection attempt; a local askpass bridge passes it to OpenSSH through a private Unix socket without putting it in arguments or saved settings. The password is cleared after the attempt and never persisted.
+
+Before first connection, the app scans and displays the server's SHA-256 host-key fingerprint. Independently verify it with a trusted source before confirming. The confirmed public host key is stored in this app's private known-hosts file; a changed key requires another explicit review. Never accept a fingerprint solely because the app displayed it.
+
+SSH uses StrictHostKeyChecking=yes and only the app-pinned host keys. The local forward is loopback-only, and the tunnel ends when its service window closes or the app quits. SSH private keys, passwords, Gateway tokens, and Core reviewer credentials are not bundled in the AppImage.
 
 ## Authentication and data
 
-The OpenClaw Gateway UI opens in a persistent, app-specific Chromium profile. Complete any required Gateway/Control UI pairing in that window once; the app keeps that browser session for subsequent launches. The app does not reuse another browser's cookies or provide token fields. Connection settings contain only hostnames and ports and are saved under Electron's user-data directory. The first 0.3.0 launch clears connection settings from earlier prototypes. The SSH account password is never persisted.
+The Gateway UI and ClawClip Core use separate persistent Electron profiles to avoid sharing browser cookies. Complete the relevant Gateway pairing or Core reviewer login in its own window. The app never places auth tokens in the URL or settings. Connection settings and pinned host keys are stored under Electron's user-data directory with restrictive file modes.
 
-The app uses Electron context isolation and disables Node integration for the Gateway page. On Linux it disables only the SUID sandbox helper (which cannot be root-owned inside a user-built AppImage); Chromium's user-namespace sandbox remains enabled. External links open in the system browser.
+The app uses Electron context isolation and disables Node integration for remote pages. On Linux it disables only the SUID sandbox helper (which cannot be root-owned inside a user-built AppImage); Chromium's user-namespace sandbox remains enabled. External links open in the system browser.
 
 ## Limitations
 
 - Linux x86_64 AppImage only.
-- No connection profiles or tray icon.
-- The OpenClaw Gateway UI may still require its normal pairing/authentication flow.
+- Requires the system OpenSSH client for tunnel mode.
+- ClawClip Core must be separately deployed and reachable on loopback at the SSH destination.
+- This is a desktop transport/UI client, not a production deployment manager or plugin installer.
+- Core proposal/review access is unavailable until matching migrations, reviewer identity, grants, and Gateway plugin configuration are deployed.

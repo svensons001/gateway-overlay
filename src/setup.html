@@ -4,22 +4,31 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OpenClaw Gateway Chat verbinden</title>
+<title>Clowy Desktop verbinden</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <div class="brand"><div class="mark">O</div><div><div class="eyebrow">OPENCLAW GATEWAY CHAT</div><h1>Gateway-Chat verbinden</h1></div></div>
-  <p class="intro">Die OpenClaw Gateway Chat App öffnet die Control UI als Desktop-App. Es ist keine Gateway-Adresse vorkonfiguriert — trage deine eigenen Verbindungsdaten ein.</p>
+  <div class="brand"><div class="mark">C</div><div><div class="eyebrow">CLOWY DESKTOP</div><h1 id="page-title">OpenClaw Gateway verbinden</h1></div></div>
+  <p class="intro" id="intro-copy">Öffne die OpenClaw Control UI oder ClawClip Core als Desktop-Fenster. Gateway- und Core-Anmeldung erfolgen jeweils im Ziel.</p>
   <form id="connection" autocomplete="off">
-    <div class="mode-tabs" role="tablist">
+    <div class="target-tabs" role="tablist" aria-label="Dienst auswählen">
+      <button type="button" class="target-tab selected" data-target="gateway">OpenClaw Gateway</button>
+      <button type="button" class="target-tab" data-target="clawclip">ClawClip Core</button>
+    </div>
+    <div class="mode-tabs" role="tablist" aria-label="Verbindungsart">
       <button type="button" class="tab selected" data-mode="direct">Direkt</button>
       <button type="button" class="tab" data-mode="ssh">SSH-Tunnel</button>
     </div>
-    <section id="direct-fields">
-      <label for="directUrl">Gateway-Adresse</label>
-      <input id="directUrl" type="url" placeholder="http://gateway.local:18789" autocomplete="url">
-      <p class="hint">Im selben Netzwerk direkt mit der Control UI verbinden.</p>
+    <section id="direct-gateway">
+      <label for="gatewayUrl">Gateway-Adresse</label>
+      <input id="gatewayUrl" type="url" placeholder="http://gateway.local:18789" autocomplete="url">
+      <p class="hint">Öffne die Control UI direkt oder über den vorhandenen SSH-Tunnel.</p>
+    </section>
+    <section id="direct-clawclip" hidden>
+      <label for="coreUrl">Lokale ClawClip-Core-Adresse</label>
+      <input id="coreUrl" type="url" placeholder="http://127.0.0.1:4317/" autocomplete="url">
+      <p class="hint">Direktzugriff ist auf Loopback beschränkt. Für einen entfernten Core nutze den SSH-Tunnel; der Core muss dort an 127.0.0.1 lauschen.</p>
     </section>
     <section id="ssh-fields" hidden>
       <div class="grid two">
@@ -28,15 +37,15 @@
       </div>
       <div class="grid two">
         <div><label for="sshPort">SSH-Port</label><input id="sshPort" type="number" min="1" max="65535" placeholder="22"></div>
-        <div><label for="remoteHost">Gateway-Ziel am Server</label><input id="remoteHost" placeholder="127.0.0.1"></div>
+        <div><label for="remoteHost" id="remoteHostLabel">Gateway-Ziel am Server</label><input id="remoteHost" placeholder="127.0.0.1"></div>
       </div>
       <div class="grid two">
-        <div><label for="gatewayPort">Gateway-Port am Server</label><input id="gatewayPort" type="number" min="1" max="65535" placeholder="18789"></div>
+        <div><label for="remotePort" id="remotePortLabel">Gateway-Port am Server</label><input id="remotePort" type="number" min="1" max="65535" placeholder="18789"></div>
         <div><label for="localPort">Lokaler Tunnel-Port</label><input id="localPort" type="number" min="1" max="65535" placeholder="Freien Port wählen"></div>
       </div>
       <label for="sshPassword">SSH-Kontopasswort (optional)</label>
       <input id="sshPassword" type="password" autocomplete="off" placeholder="Nur für diesen Verbindungsversuch">
-      <p class="hint">Das Passwort wird nur im Arbeitsspeicher für diesen Versuch genutzt und nicht gespeichert. Der Tunnel läuft mit OpenSSH und übernimmt deine SSH-Konfiguration, Schlüssel und den SSH-Agent. Der bestätigte Server-Fingerprint wird separat für diese App gespeichert.</p>
+      <p class="hint">Das Passwort wird nur für diesen Verbindungsversuch über den lokalen Askpass-Kanal verwendet und nicht gespeichert. OpenSSH nutzt außerdem deine SSH-Konfiguration, Schlüssel und den SSH-Agent. Der unabhängig geprüfte Server-Fingerprint wird separat für diese App gespeichert.</p>
       <aside id="hostkey-confirmation" class="hostkey-panel" hidden>
         <div class="hostkey-title">SSH-Server-Hostkey bestätigen</div>
         <p id="hostkey-notice" class="hint"></p>
@@ -53,7 +62,7 @@
     <button class="connect" type="submit"><span>Verbinden</span><span aria-hidden="true">↗</span></button>
     <div id="status" class="status" role="status" aria-live="polite"></div>
   </form>
-  <footer>Gateway-Pairing findet normal in der Control UI statt. SSH-Passwort, privater Schlüssel und Gateway-Token werden nicht dauerhaft gespeichert.</footer>
+  <footer>Gateway-Pairing und ClawClip-Anmeldung erfolgen im jeweiligen Fenster. SSH-Passwort, privater Schlüssel, Core-Token und Gateway-Token werden nicht dauerhaft gespeichert.</footer>
 </main>
 <script src="setup.js"></script>
 </body>
