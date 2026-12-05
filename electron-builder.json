@@ -1,0 +1,31 @@
+{
+  "appId": "de.sven79.clowy.gateway",
+  "productName": "Clowy Gateway",
+  "publish": [],
+  "extraMetadata": {
+    "clowyProduct": "gateway",
+    "desktopName": "clowy-gateway"
+  },
+  "directories": {
+    "output": "release/0.8.6"
+  },
+  "asarUnpack": [
+    "src/ssh-askpass.js"
+  ],
+  "files": [
+    "src/**/*",
+    "assets/**/*",
+    "package.json"
+  ],
+  "linux": {
+    "executableName": "clowy-gateway",
+    "target": [
+      "AppImage"
+    ],
+    "category": "Network;WebBrowser;",
+    "icon": "assets/oc_chat_logo.png",
+    "synopsis": "OpenClaw Gateway desktop client with OpenSSH tunneling",
+    "syncDesktopName": true,
+    "artifactName": "Clowy-Gateway-${version}-${arch}.AppImage"
+  }
+}

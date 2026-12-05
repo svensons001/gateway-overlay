@@ -1,0 +1,21 @@
+{
+  "name": "clowy-gateway",
+  "version": "0.8.6",
+  "description": "Clowy Gateway desktop client with system OpenSSH tunneling.",
+  "main": "src/main.js",
+  "author": "Clowy von OpenClaw",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "clowyProduct": "gateway",
+  "desktopName": "clowy-gateway",
+  "scripts": {
+    "start": "electron .",
+    "dist:appimage": "electron-builder --linux AppImage --publish never --config electron-builder.json"
+  },
+  "devDependencies": {
+    "electron": "45.3.4",
+    "electron-builder": "26.18.0"
+  }
+}

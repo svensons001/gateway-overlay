@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clowy App verbinden</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div class="brand"><img id="brand-mark" class="mark" src="../assets/oc_chat_logo.png" alt="Clowy"><div><div id="eyebrow" class="eyebrow">CLOWY · OPENCLAW GATEWAY</div><h1 id="page-title">OpenClaw Gateway verbinden</h1></div></div>
+  <p class="intro" id="intro-copy">Öffne die OpenClaw Control UI als eigenständiges Desktop-Fenster.</p>
+  <form id="connection" autocomplete="off" hidden>
+    <div class="mode-tabs" role="tablist" aria-label="Verbindungsart">
+      <button type="button" class="tab selected" id="tab-direct" role="tab" aria-selected="true" aria-controls="direct-panel" tabindex="0" data-mode="direct">Direkt</button>
+      <button type="button" class="tab" id="tab-ssh" role="tab" aria-selected="false" aria-controls="ssh-fields" tabindex="-1" data-mode="ssh">SSH-Tunnel</button>
+    </div>
+    <div id="direct-panel" role="tabpanel" aria-labelledby="tab-direct" tabindex="0" hidden>
+    <section id="direct-gateway">
+      <label for="gatewayUrl">Gateway-Adresse</label>
+      <input id="gatewayUrl" type="url" placeholder="https://gateway.example/" autocomplete="url">
+      <p class="hint">Öffne die Control UI direkt oder über den vorhandenen SSH-Tunnel.</p>
+    </section>
+    <section id="direct-clawclip" hidden>
+      <label for="coreUrl">Lokale ClawClip-Core-Adresse</label>
+      <input id="coreUrl" type="url" placeholder="http://127.0.0.1:4317/" autocomplete="url">
+      <p class="hint">Direktzugriff ist auf Loopback beschränkt. Clowy öffnet automatisch die Core-Oberfläche unter /review. Für einen entfernten Core nutze den SSH-Tunnel; der Core muss dort an 127.0.0.1 lauschen und die Reviewer-Oberfläche bereitstellen.</p>
+    </section>
+    </div>
+    <section id="ssh-fields" role="tabpanel" aria-labelledby="tab-ssh" tabindex="0" hidden>
+      <div class="grid two">
+        <div><label for="sshHost">SSH-Server</label><input id="sshHost" placeholder="Hostname oder IP" autocomplete="off"></div>
+        <div><label for="sshUser">SSH-Benutzer</label><input id="sshUser" placeholder="Benutzername" autocomplete="username"></div>
+      </div>
+      <div class="grid two">
+        <div><label for="sshPort">SSH-Port (22 nutzt die SSH-Konfiguration)</label><input id="sshPort" type="number" min="1" max="65535" placeholder="22"></div>
+        <div><label for="remoteHost" id="remoteHostLabel">Gateway-Ziel am Server</label><input id="remoteHost" placeholder="127.0.0.1"></div>
+      </div>
+      <div class="grid two">
+        <div><label for="remotePort" id="remotePortLabel">Gateway-Port am Server</label><input id="remotePort" type="number" min="1" max="65535" placeholder="18789"></div>
+        <div><label for="localPort">Lokaler Tunnel-Port</label><input id="localPort" type="number" min="1" max="65535" placeholder="18790"></div>
+      </div>
+      <label for="sshPassword">SSH-Kontopasswort (optional)</label>
+      <input id="sshPassword" type="password" autocomplete="off" placeholder="Nur für diesen Verbindungsversuch">
+      <p class="hint">Das Passwort wird nicht gespeichert und nur bei einer direkten SSH-Verbindung verwendet. Bei ProxyJump/ProxyCommand ist Passwortauthentifizierung deaktiviert; nutze dafür SSH-Schlüssel oder den SSH-Agent. Der unabhängig geprüfte Server-Fingerprint wird separat für diese App gespeichert.</p>
+      <aside id="hostkey-confirmation" class="hostkey-panel" hidden>
+        <div class="hostkey-title">SSH-Server-Hostkey bestätigen</div>
+        <p id="hostkey-notice" class="hint"></p>
+        <div class="fingerprint-label">SHA-256-Fingerprint</div>
+        <code id="hostkey-fingerprint" class="fingerprint"></code>
+        <label class="confirm-row"><input id="accept-hostkey" type="checkbox"><span>Ich habe diesen Fingerprint unabhängig geprüft und vertraue diesem SSH-Server.</span></label>
+        <div class="hostkey-actions">
+          <button id="hostkey-reject" type="button" class="secondary">Ablehnen</button>
+          <button id="hostkey-accept" type="button" class="confirm" disabled>Hostkey akzeptieren</button>
+        </div>
+      </aside>
+      <p class="hint">Der SSH-Tunnel verwendet pro Betriebssystemkonto die lokale OpenSSH-Konfiguration, Schlüssel und den SSH-Agent. Kein Benutzer, Schlüssel oder Passwort ist im AppImage hinterlegt. Für Verbindungen von außerhalb des Heimnetzes ist ein erreichbarer SSH-Server oder VPN nötig. Den Hostkey beim ersten SSH-Kontakt unabhängig prüfen.</p>
+    </section>
+    <button class="connect" type="submit"><span>Verbinden</span><span aria-hidden="true">↗</span></button>
+  </form>
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+  <footer>Die Anmeldung erfolgt im jeweiligen Dienstfenster. SSH-Passwort, privater Schlüssel und Dienst-Token werden nicht dauerhaft gespeichert.</footer>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+:root { color-scheme: dark; font-family: Inter, "Ubuntu", system-ui, sans-serif; background: #10151d; color: #edf2f8; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 15% 0%, #1e3541 0, transparent 43%), #10151d; }
+main { max-width: 610px; margin: 0 auto; padding: 54px 42px 35px; }
+.brand { display: flex; gap: 17px; align-items: center; margin-bottom: 18px; }
+.mark { display: block; width: 54px; height: 54px; flex: 0 0 54px; object-fit: cover; border-radius: 14px; box-shadow: 0 8px 30px #43b99730; }
+.eyebrow { color: #7da99e; font-size: 10px; font-weight: 800; letter-spacing: .2em; margin-bottom: 4px; }
+h1 { font-size: 25px; margin: 0; letter-spacing: -.035em; }
+.intro { color: #aebcc8; font-size: 14px; line-height: 1.55; margin: 0 0 28px; max-width: 485px; }
+form { padding: 24px; border-radius: 18px; border: 1px solid #293743; background: #17212aeb; box-shadow: 0 18px 50px #0003; }
+form[hidden] { display: none; }
+.mode-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #10171e; border-radius: 10px; padding: 4px; margin-bottom: 23px; }
+button, input { font: inherit; }
+.tab { border: 0; color: #91a1af; background: transparent; padding: 10px 12px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+.tab.selected { background: #293944; color: #e7f7f2; box-shadow: inset 0 0 0 1px #3a514f; }
+input[readonly] { color: #91a1af; background: #17212a; cursor: not-allowed; }
+section[hidden] { display: none; }
+label { display: block; color: #d0dce5; font-size: 12px; font-weight: 650; margin: 17px 0 8px; }
+input { width: 100%; color: #ecf5f5; background: #10171e; border: 1px solid #33434e; border-radius: 8px; padding: 12px 13px; outline: none; font-size: 14px; }
+input:focus { border-color: #60c5a6; box-shadow: 0 0 0 3px #60c5a61c; }
+.grid { display: grid; gap: 14px; }
+.grid.two { grid-template-columns: 1fr 1fr; }
+.hint { color: #8b9aa5; font-size: 11px; line-height: 1.55; margin: 9px 0 3px; }
+.connect { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 0; border-radius: 9px; margin-top: 24px; padding: 13px 16px; color: #071a16; background: #78d7ba; font-size: 14px; font-weight: 750; cursor: pointer; }
+.connect:hover { background: #9ae7ce; }
+.connect:active { transform: translateY(1px); }
+.status { min-height: 18px; margin-top: 14px; color: #acbbc4; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.status.error { color: #ff9d91; }
+.status.success { color: #92e1c4; }
+footer { color: #71818b; text-align: center; font-size: 10px; line-height: 1.6; max-width: 490px; margin: 22px auto 0; }
+.connect:disabled { opacity: .58; cursor: wait; }
+.status.warning { color: #f2cc82; }
+.hostkey-panel { margin-top: 20px; padding: 16px; border: 1px solid #a77a34; border-radius: 12px; background: #2a2419; }
+.hostkey-panel[hidden] { display: none; }
+.hostkey-title { color: #f4d79c; font-size: 14px; font-weight: 750; }
+.fingerprint-label { color: #aab6bd; font-size: 10px; font-weight: 700; letter-spacing: .08em; margin: 14px 0 7px; text-transform: uppercase; }
+.fingerprint { display: block; padding: 11px; border: 1px solid #4a4a3b; border-radius: 7px; background: #12171a; color: #f1e6ca; font-size: 12px; overflow-wrap: anywhere; }
+.confirm-row { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 8px; color: #d3d7d2; font-size: 11px; line-height: 1.5; }
+.confirm-row input { flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0 0; padding: 0; accent-color: #78d7ba; }
+.hostkey-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.hostkey-actions button { border-radius: 7px; padding: 9px 13px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.hostkey-actions .secondary { border: 1px solid #52606a; background: #202b31; color: #d2dbe0; }
+.hostkey-actions .confirm { border: 0; background: #78d7ba; color: #071a16; }
+.hostkey-actions .confirm:disabled, .hostkey-actions button:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 600px) { main { padding: 30px 20px; } form { padding: 18px; } .grid.two { grid-template-columns: 1fr; gap: 0; } }
