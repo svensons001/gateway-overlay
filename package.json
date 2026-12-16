@@ -1,6 +1,6 @@
 {
   "name": "clowy-gateway-desktop",
-  "version": "0.8.7",
+  "version": "0.8.8",
   "description": "Separate Linux AppImages for OpenClaw Gateway and ClawClip Core, both using the system OpenSSH client for tunnels.",
   "main": "src/main.js",
   "author": "Clowy von OpenClaw",

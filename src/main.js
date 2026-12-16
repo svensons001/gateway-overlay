@@ -17,6 +17,24 @@ const APP_DATA_DIR = PRODUCT === "clawclip" ? "clowy-clawclip" : "clowy-gateway"
 app.setName(APP_NAME);
 app.setPath("userData", path.join(app.getPath("appData"), APP_DATA_DIR));
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    app.whenReady().then(() => {
+      const window = gatewayWindow && !gatewayWindow.isDestroyed() ? gatewayWindow : setupWindow;
+      if (window && !window.isDestroyed()) {
+        if (window.isMinimized()) window.restore();
+        window.show();
+        window.focus();
+      } else {
+        openSetup();
+      }
+    });
+  });
+}
+
 let setupWindow = null;
 let gatewayWindow = null;
 let sshProcess = null;
