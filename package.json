@@ -1,42 +1,22 @@
 {
   "name": "clowy-gateway-desktop",
-  "version": "0.8.6",
-  "description": "Linux desktop access to OpenClaw Gateway and ClawClip Core, with optional OpenSSH forwarding.",
+  "version": "0.8.7",
+  "description": "Separate Linux AppImages for OpenClaw Gateway and ClawClip Core, both using the system OpenSSH client for tunnels.",
   "main": "src/main.js",
   "author": "Clowy von OpenClaw",
   "license": "MIT",
-  "desktopName": "clowy-desktop",
+  "clowyProduct": "gateway",
+  "desktopName": "clowy-gateway",
   "scripts": {
     "start": "electron .",
-    "dist:appimage": "electron-builder --linux AppImage --publish never"
+    "test": "node --test test/*.test.js",
+    "start:clawclip": "CLOWY_PRODUCT=clawclip electron .",
+    "dist:gateway": "electron-builder --linux AppImage --publish never --config electron-builder.gateway.json",
+    "dist:clawclip": "electron-builder --linux AppImage --publish never --config electron-builder.clawclip.json",
+    "dist:appimages": "npm run dist:gateway && npm run dist:clawclip"
   },
   "devDependencies": {
     "electron": "45.3.4",
     "electron-builder": "26.18.0"
-  },
-  "build": {
-    "appId": "de.sven79.clowy-gateway-desktop",
-    "productName": "Clowy Desktop",
-    "publish": [],
-    "directories": {
-      "output": "../../artifacts/clowy-gateway-desktop/0.8.6"
-    },
-    "asarUnpack": [
-      "src/ssh-askpass.js"
-    ],
-    "files": [
-      "src/**/*",
-      "assets/oc_chat_logo.png",
-      "package.json"
-    ],
-    "linux": {
-      "target": [
-        "AppImage"
-      ],
-      "category": "Network;WebBrowser;",
-      "icon": "assets/oc_chat_logo.png",
-      "syncDesktopName": true,
-      "artifactName": "Clowy-Desktop-${version}-${arch}.AppImage"
-    }
   }
 }

@@ -5,6 +5,17 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const net = require("node:net");
+const { clearGatewayUiCache } = require("./gateway-ui-cache");
+
+const BUILD_PRODUCT = require("../package.json").clowyProduct || "gateway";
+const PRODUCT = app.isPackaged ? BUILD_PRODUCT : (process.env.CLOWY_PRODUCT || BUILD_PRODUCT);
+if (!["gateway", "clawclip"].includes(PRODUCT)) throw new Error("Unbekanntes Clowy-Produkt: " + PRODUCT);
+const APP_NAME = PRODUCT === "clawclip" ? "Clowy ClawClip" : "Clowy Gateway";
+const SERVICE_NAME = PRODUCT === "clawclip" ? "ClawClip Core" : "OpenClaw Gateway";
+const APP_DATA_DIR = PRODUCT === "clawclip" ? "clowy-clawclip" : "clowy-gateway";
+
+app.setName(APP_NAME);
+app.setPath("userData", path.join(app.getPath("appData"), APP_DATA_DIR));
 
 let setupWindow = null;
 let gatewayWindow = null;
@@ -14,6 +25,7 @@ const pendingHostKeyConfirmations = new Map();
 
 const setupFile = path.join(__dirname, "setup.html");
 const preloadFile = path.join(__dirname, "preload.js");
+const appIconFile = path.join(__dirname, "..", "assets", PRODUCT === "clawclip" ? "clowy-icon.png" : "oc_chat_logo.png");
 const configFile = () => path.join(app.getPath("userData"), "connection.json");
 const knownHostsFile = () => path.join(app.getPath("userData"), "known-hosts.json");
 
@@ -21,8 +33,10 @@ const SETTINGS_VERSION = 6;
 
 function defaultConfig() {
   return {
-    target: "gateway", mode: "direct", gatewayUrl: "https://chatoc.sven79.de/", coreUrl: "",
-    sshHost: "", sshUser: "", sshPort: 22, remoteHost: "127.0.0.1",
+    target: PRODUCT, mode: "direct",
+    gatewayUrl: PRODUCT === "gateway" ? "https://chatoc.sven79.de/" : "",
+    coreUrl: PRODUCT === "clawclip" ? "http://127.0.0.1:4317/" : "",
+    sshHost: "", sshUser: "", sshPort: 22, remoteHost: PRODUCT === "clawclip" ? "127.0.0.1" : "",
     gatewayPort: 18789, corePort: 4317, localPort: 18790
   };
 }
@@ -75,7 +89,7 @@ function readConfig() {
 function normalizeConfig(config) {
   const numberOrBlank = value => value === "" || value == null ? "" : Number(value);
   return {
-    target: config.target === "clawclip" ? "clawclip" : "gateway",
+    target: PRODUCT,
     mode: config.mode === "ssh" ? "ssh" : "direct",
     gatewayUrl: String(config.gatewayUrl || config.directUrl || "").trim(),
     coreUrl: String(config.coreUrl || "").trim(),
@@ -125,7 +139,7 @@ function saveKnownHost(hostId, key) {
 
 function setupMenu() {
   const template = [
-    { label: "Clowy Desktop", submenu: [
+    { label: APP_NAME, submenu: [
       { label: "Verbindung konfigurieren…", click: openSetup },
       { type: "separator" },
       { role: "quit" }
@@ -148,7 +162,8 @@ function openSetup() {
   }
   setupWindow = new BrowserWindow({
     width: 760, height: 900, minWidth: 560, minHeight: 680,
-    title: "OpenClaw Gateway Chat verbinden",
+    title: SERVICE_NAME + " verbinden",
+    icon: appIconFile,
     backgroundColor: "#10151d",
     webPreferences: { preload: preloadFile, contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -156,13 +171,14 @@ function openSetup() {
   setupWindow.on("closed", () => { setupWindow = null; });
 }
 
-let activeTarget = "gateway";
+let activeTarget = PRODUCT;
 
-function openGateway(url, target = "gateway") {
+async function openGateway(url, target = PRODUCT) {
   activeTarget = target;
   const title = target === "clawclip" ? "ClawClip Core" : "OpenClaw Gateway Chat";
   if (gatewayWindow && !gatewayWindow.isDestroyed()) {
     gatewayWindow.setTitle(title);
+    if (target === "gateway") await clearGatewayUiCache(gatewayWindow.webContents.session, url);
     gatewayWindow.loadURL(url);
     gatewayWindow.focus();
     return;
@@ -170,6 +186,7 @@ function openGateway(url, target = "gateway") {
   gatewayWindow = new BrowserWindow({
     width: 1440, height: 960, minWidth: 900, minHeight: 650,
     title,
+    icon: appIconFile,
     backgroundColor: "#10151d",
     webPreferences: {
       ...(target === "clawclip" ? { partition: "persist:clawclip-core" } : {}),
@@ -188,8 +205,9 @@ function openGateway(url, target = "gateway") {
         ? "\n\nPrüfe, ob ClawClip Core, Tunnel und Anmeldung erreichbar sind."
         : "\n\nPrüfe, ob Gateway-Adresse, Tunnel und Gateway-Dienst erreichbar sind."));
   });
+  if (target === "gateway") await clearGatewayUiCache(gatewayWindow.webContents.session, url);
   gatewayWindow.loadURL(url);
-  gatewayWindow.on("closed", () => { gatewayWindow = null; activeTarget = "gateway"; stopTunnel(); });
+  gatewayWindow.on("closed", () => { gatewayWindow = null; activeTarget = PRODUCT; stopTunnel(); });
 }
 
 function validPort(port) { return Number.isInteger(port) && port > 0 && port < 65536; }
@@ -364,7 +382,7 @@ function shellQuote(value) {
 }
 
 async function createAskpass(password) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-gateway-"));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "clowy-ssh-"));
   fs.chmodSync(directory, 0o700);
   const socketPath = path.join(directory, "askpass.sock");
   const wrapperPath = path.join(directory, "askpass");
@@ -527,6 +545,16 @@ async function startTunnel(config, password, webContents) {
   });
 }
 
+ipcMain.handle("app:product", event => {
+  if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");
+  return {
+    id: PRODUCT,
+    appName: APP_NAME,
+    serviceName: SERVICE_NAME,
+    icon: PRODUCT === "clawclip" ? "../assets/clowy-icon.png" : "../assets/oc_chat_logo.png"
+  };
+});
+
 ipcMain.handle("connection:get", event => {
   if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");
   return readConfig();
@@ -577,7 +605,7 @@ async function getClawClipUiUrl(baseUrl) {
 
 ipcMain.handle("connection:connect", async (event, input, password) => {
   if (!event.senderFrame.url.startsWith("file://")) throw new Error("Not allowed");
-  const config = normalizeConfig(input || {});
+  const config = normalizeConfig({ ...(input || {}), target: PRODUCT });
   let sshPassword = typeof password === "string" ? password : "";
   validate(config);
   if (gatewayWindow && !gatewayWindow.isDestroyed() && activeTarget !== config.target) {
@@ -606,7 +634,7 @@ ipcMain.handle("connection:connect", async (event, input, password) => {
         throw error;
       }
     } else {
-      openGateway(forwardedUrl, config.target);
+      await openGateway(forwardedUrl, config.target);
     }
   } else {
     stopTunnel();
@@ -614,7 +642,7 @@ ipcMain.handle("connection:connect", async (event, input, password) => {
       await waitForClawClipCore(targetUrl);
       openGateway(await getClawClipUiUrl(targetUrl), config.target);
     } else {
-      openGateway(targetUrl, config.target);
+      await openGateway(targetUrl, config.target);
     }
   }
   return { ok: true };

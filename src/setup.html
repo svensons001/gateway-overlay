@@ -4,18 +4,14 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clowy Desktop verbinden</title>
+<title>Clowy App verbinden</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <div class="brand"><img class="mark" src="../assets/oc_chat_logo.png" alt="OC Chat"><div><div class="eyebrow">OC CHAT · CLOWY DESKTOP</div><h1 id="page-title">OpenClaw Gateway verbinden</h1></div></div>
-  <p class="intro" id="intro-copy">Öffne die OpenClaw Control UI oder ClawClip Core als Desktop-Fenster. Gateway- und Core-Anmeldung erfolgen jeweils im Ziel.</p>
-  <form id="connection" autocomplete="off">
-    <div class="target-tabs" role="tablist" aria-label="Dienst auswählen">
-      <button type="button" class="target-tab selected" data-target="gateway">OpenClaw Gateway</button>
-      <button type="button" class="target-tab" data-target="clawclip">ClawClip Core</button>
-    </div>
+  <div class="brand"><img id="brand-mark" class="mark" src="../assets/oc_chat_logo.png" alt="Clowy"><div><div id="eyebrow" class="eyebrow">CLOWY · OPENCLAW GATEWAY</div><h1 id="page-title">OpenClaw Gateway verbinden</h1></div></div>
+  <p class="intro" id="intro-copy">Öffne die OpenClaw Control UI als eigenständiges Desktop-Fenster.</p>
+  <form id="connection" autocomplete="off" hidden>
     <div class="mode-tabs" role="tablist" aria-label="Verbindungsart">
       <button type="button" class="tab selected" data-mode="direct">Direkt</button>
       <button type="button" class="tab" data-mode="ssh">SSH-Tunnel</button>
@@ -57,12 +53,12 @@
           <button id="hostkey-accept" type="button" class="confirm" disabled>Hostkey akzeptieren</button>
         </div>
       </aside>
-      <p class="hint">Gateway nutzt standardmäßig die HTTPS-Adresse chatoc.sven79.de mit eigener Anmeldung pro Benutzer. Der SSH-Tunnel ist optional und verwendet pro Betriebssystemkonto die lokale OpenSSH-Konfiguration; trage dort deinen SSH-Server und Benutzernamen ein. Kein Benutzer, Schlüssel oder Passwort ist im AppImage hinterlegt. Von außerhalb des Heimnetzes muss ein erreichbarer HTTPS-Gateway-Endpunkt bzw. für SSH/Core ein VPN oder erreichbarer SSH-Server vorhanden sein. Hostkey beim ersten SSH-Kontakt unabhängig prüfen.</p>
+      <p class="hint">Der SSH-Tunnel verwendet pro Betriebssystemkonto die lokale OpenSSH-Konfiguration, Schlüssel und den SSH-Agent. Kein Benutzer, Schlüssel oder Passwort ist im AppImage hinterlegt. Für Verbindungen von außerhalb des Heimnetzes ist ein erreichbarer SSH-Server oder VPN nötig. Den Hostkey beim ersten SSH-Kontakt unabhängig prüfen.</p>
     </section>
     <button class="connect" type="submit"><span>Verbinden</span><span aria-hidden="true">↗</span></button>
     <div id="status" class="status" role="status" aria-live="polite"></div>
   </form>
-  <footer>Gateway-Pairing und ClawClip-Anmeldung erfolgen im jeweiligen Fenster. SSH-Passwort, privater Schlüssel, Core-Token und Gateway-Token werden nicht dauerhaft gespeichert.</footer>
+  <footer>Die Anmeldung erfolgt im jeweiligen Dienstfenster. SSH-Passwort, privater Schlüssel und Dienst-Token werden nicht dauerhaft gespeichert.</footer>
 </main>
 <script src="setup.js"></script>
 </body>

@@ -2,7 +2,6 @@ const form = document.querySelector("#connection");
 const status = document.querySelector("#status");
 const connectButton = document.querySelector(".connect");
 const modeTabs = [...document.querySelectorAll(".tab")];
-const targetTabs = [...document.querySelectorAll(".target-tab")];
 const sshPassword = document.querySelector("#sshPassword");
 const hostKeyPanel = document.querySelector("#hostkey-confirmation");
 const hostKeyFingerprint = document.querySelector("#hostkey-fingerprint");
@@ -44,45 +43,43 @@ function captureTargetFields() {
   }
 }
 
-function setTarget(value, preserveCurrent = true) {
-  if (preserveCurrent) captureTargetFields();
-  target = value === "clawclip" ? "clawclip" : "gateway";
-  targetTabs.forEach(tab => tab.classList.toggle("selected", tab.dataset.target === target));
-  document.querySelector("#page-title").textContent = target === "clawclip"
-    ? "ClawClip Core verbinden"
-    : "OpenClaw Gateway verbinden";
+function setProduct(product) {
+  target = product.id;
+  document.title = product.appName + " verbinden";
+  document.querySelector("#brand-mark").src = product.icon;
+  document.querySelector("#eyebrow").textContent = product.id === "clawclip" ? "CLOWY · CLAWCLIP CORE" : "CLOWY · OPENCLAW GATEWAY";
+  document.querySelector("#page-title").textContent = product.serviceName + " verbinden";
   document.querySelector("#intro-copy").textContent = target === "clawclip"
-    ? "Öffne die ClawClip-Core-Oberfläche. Ein entfernter Core wird sicher über einen SSH-Tunnel erreicht."
-    : "Öffne die OpenClaw Control UI als Desktop-Fenster. Gateway-Pairing erfolgt im Ziel.";
+    ? "Öffne die ClawClip-Core-Oberfläche. Ein entfernter Core wird sicher über einen eigenen SSH-Tunnel erreicht."
+    : "Öffne die OpenClaw Control UI als Desktop-Fenster. Ein entfernter Gateway kann über einen eigenen SSH-Tunnel erreicht werden.";
+  document.querySelector("#direct-gateway").hidden = target !== "gateway";
+  document.querySelector("#direct-clawclip").hidden = target !== "clawclip";
   if (target === "clawclip") {
     remoteHost.value = "127.0.0.1";
     remoteHost.readOnly = true;
     remoteHost.setAttribute("aria-readonly", "true");
     document.querySelector("#remoteHostLabel").textContent = "Core-Listener am SSH-Server";
     document.querySelector("#remotePortLabel").textContent = "ClawClip-Core-Port am Server";
-    remotePort.value = corePort || 4317;
     remotePort.placeholder = "4317";
   } else {
     remoteHost.readOnly = false;
     remoteHost.removeAttribute("aria-readonly");
     document.querySelector("#remoteHostLabel").textContent = "Gateway-Ziel am Server";
     document.querySelector("#remotePortLabel").textContent = "Gateway-Port am Server";
-    remoteHost.value = gatewayRemoteHost;
-    remotePort.value = gatewayPort;
     remotePort.placeholder = "18789";
   }
   setMode(mode);
 }
 
 modeTabs.forEach(tab => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
-targetTabs.forEach(tab => tab.addEventListener("click", () => setTarget(tab.dataset.target)));
 
 function assign(id, value) {
   const el = document.getElementById(id);
   if (value !== undefined && value !== null) el.value = value;
 }
 
-window.clowyDesktop.getConfig().then(config => {
+Promise.all([window.clowyDesktop.getProduct(), window.clowyDesktop.getConfig()]).then(([product, config]) => {
+  setProduct(product);
   gatewayRemoteHost = config.remoteHost || "";
   gatewayPort = config.gatewayPort || "";
   corePort = config.corePort || 4317;
@@ -92,8 +89,18 @@ window.clowyDesktop.getConfig().then(config => {
   assign("sshUser", config.sshUser || "");
   assign("sshPort", config.sshPort || "");
   assign("localPort", config.localPort || "");
-  setTarget(config.target || "gateway", false);
+  if (target === "clawclip") {
+    remoteHost.value = "127.0.0.1";
+    remotePort.value = corePort;
+  } else {
+    remoteHost.value = gatewayRemoteHost;
+    remotePort.value = gatewayPort;
+  }
   setMode(config.mode || "direct");
+  form.hidden = false;
+}).catch(error => {
+  status.className = "status error";
+  status.textContent = error?.message || "Produktkonfiguration konnte nicht geladen werden.";
 });
 
 window.clowyDesktop.onHostKeyConfirmation(details => {

@@ -1,44 +1,57 @@
-# Clowy Desktop
+# Clowy Desktop AppImages
 
-Clowy Desktop opens either the OpenClaw Gateway Control UI or the ClawClip Core UI in a sandboxed Electron window. For remote services it can create an on-demand SSH local forward with the host's OpenSSH client. The ClawClip Core remains a separate service; its OpenClaw plugin remains installed on the Gateway host and accesses the Core API there.
+This source builds two independent Linux x86_64 applications. Each application has one fixed service target and its own configuration, host-key pins, browser profile and OpenSSH tunnel lifecycle.
 
-## Build an AppImage
+| AppImage | Service | Direct mode | SSH tunnel target |
+| --- | --- | --- | --- |
+| Clowy Gateway | OpenClaw Gateway Control UI | HTTP(S) Gateway URL | Gateway host and port as seen by the SSH server (default port 18789) |
+| Clowy ClawClip | ClawClip Core reviewer UI | Local loopback Core URL | Fixed to 127.0.0.1 on the SSH server (default port 4317) |
 
-Requirements: Node.js 20+, npm, and an x86_64 Linux build host.
+Neither app can switch to or open the other service. Both use the operating-system OpenSSH client (`ssh` and `ssh-keyscan`); they do not bundle a second SSH implementation or credentials.
+
+## Build
+
+Requirements: Node.js 20+, npm, x86_64 Linux build host, and the system OpenSSH client for tunnel mode.
 
     npm ci
-    npm run dist:appimage
+    npm run dist:gateway
+    npm run dist:clawclip
 
-The artifact is named Clowy-Desktop-0.8.6-x86_64.AppImage and is written to ../../artifacts/clowy-gateway-desktop/0.8.6/ relative to this project. The OC Chat logo is used for both the Linux app icon and the connection screen.
+To build both in sequence:
 
-## OpenClaw Gateway
+    npm run dist:appimages
 
-Select OpenClaw Gateway, then choose Direkt or SSH-Tunnel. A fresh install defaults to `https://chatoc.sven79.de/`; each person authenticates through the Gateway UI as themselves. Direct mode opens the supplied HTTP(S) Control UI URL. SSH mode forwards the selected Gateway host/port as seen from the SSH server and binds the local port only to 127.0.0.1. The existing Gateway pairing/authentication flow runs inside the Gateway window.
+Artifacts are written to separate directories:
 
-## ClawClip Core
+- `../../artifacts/clowy-gateway/0.8.7/Clowy-Gateway-0.8.7-x86_64.AppImage`
+- `../../artifacts/clowy-clawclip/0.8.7/Clowy-ClawClip-0.8.7-x86_64.AppImage`
 
-Select ClawClip Core. Direct mode accepts loopback addresses only, e.g. http://127.0.0.1:4317/. For a Core on a separate host, select SSH-Tunnel. The remote destination is fixed to 127.0.0.1 on that SSH host, with Core port 4317 by default; the local forward binds only to 127.0.0.1.
+The two electron-builder configurations set unique application IDs, names, icons and package product IDs. The source defaults to the Gateway app for `npm start`; run `npm run start:clawclip` to develop the ClawClip variant.
 
-Before opening the Core window, the desktop app checks /healthz and then verifies the reviewer UI at /review. It always opens /review rather than the API root. If the API is healthy but /review returns 404, the app probes the human reviewer API and distinguishes an API-only deployment (missing reviewer UI and human API) from a server that has reviewer APIs but lacks the UI, instead of showing raw not_found JSON. These diagnostics do not install or add routes to the Core server. The app does not install or enable the OpenClaw plugin, migrate the Core, or manage its credentials. Human login and authorization remain the Core's responsibility. The agent plugin and Core integration credential stay on their Gateway/Core host. Proposal/review functions appear only when that host has the matching Core schema/API and plugin deployment.
+## OpenClaw Gateway app
 
-## SSH authentication and host-key verification
+The app opens only the OpenClaw Control UI. Direct mode defaults to `https://chatoc.sven79.de/`. SSH mode forwards the configured Gateway host and port as seen by the SSH server to a loopback-only local port. Gateway pairing and authentication happen in the Gateway window as the current operating-system user.
 
-The tunnel uses the system OpenSSH client, not a bundled SSH library. It honors the current operating-system user's normal SSH configuration, key files, and SSH agent. The SSH server and username are not prefilled; each user enters their own authorized SSH account and service endpoint. For the home host, Gateway is `127.0.0.1:18789` and Core is `127.0.0.1:4317`. Clients outside the home LAN need VPN routing or a reachable SSH endpoint; no user account is shared or built into the app. An optional SSH account password may be entered for one connection attempt; a local askpass bridge passes it to OpenSSH through a private Unix socket without putting it in arguments or saved settings. The password is cleared after the attempt and never persisted.
+### 0.8.7 Gateway UI refresh
 
-Before first connection, the app scans and displays the server's SHA-256 host-key fingerprint. Independently verify it with a trusted source before confirming. The confirmed public host key is stored in this app's private known-hosts file; a changed key requires another explicit review. Never accept a fingerprint solely because the app displayed it.
+Before loading the Gateway UI, the app clears the Electron HTTP cache and the Gateway origin's service-worker/Cache Storage data. This prevents stale Control UI assets from surviving an independently upgraded Gateway. Cookies and LocalStorage are retained so existing login/pairing state is not discarded.
 
-SSH uses StrictHostKeyChecking=yes and only the app-pinned host keys. The local forward is loopback-only, and the tunnel ends when its service window closes or the app quits. SSH private keys, passwords, Gateway tokens, and Core reviewer credentials are not bundled in the AppImage.
+## ClawClip app
 
-## Authentication and data
+The app opens only the ClawClip Core reviewer UI at `/review`. Direct mode is restricted to loopback (default `http://127.0.0.1:4317/`). For remote Core access, SSH mode forwards to `127.0.0.1:4317` on the SSH server; the Core must listen on loopback there and expose its reviewer UI. Before opening the UI, the app checks `/healthz` and `/review`, and reports a clear diagnostic when the Core lacks the reviewer routes. The app does not install or enable the OpenClaw plugin, migrate Core data, or manage credentials.
 
-The Gateway UI and ClawClip Core use separate persistent Electron profiles to avoid sharing browser cookies. Complete the relevant Gateway pairing or Core reviewer login in its own window. The app never places auth tokens in the URL or settings. Connection settings and pinned host keys are stored under Electron's user-data directory with restrictive file modes.
+## OpenSSH and host-key safety
 
-The app uses Electron context isolation and disables Node integration for remote pages. On Linux it disables only the SUID sandbox helper (which cannot be root-owned inside a user-built AppImage); Chromium's user-namespace sandbox remains enabled. External links open in the system browser.
+Both apps use system OpenSSH and the current user's SSH configuration, key files and SSH agent. An optional SSH account password is used only for one connection attempt through a private local Askpass socket; it is never saved or placed in process arguments. No SSH account, private key, password, Gateway token or Core reviewer credential is bundled.
 
-## Limitations
+Before the first SSH connection, each app displays the server's SHA-256 host-key fingerprint. Independently verify it with a trusted source before confirming. The confirmed public host key is stored in that app's private known-hosts data. OpenSSH uses strict host-key checking against only those app-pinned keys. The local forward binds to `127.0.0.1` and stops when the service window closes or the app exits.
 
-- Linux x86_64 AppImage only; requires the system OpenSSH client for tunnel mode.
-- The default Gateway URL depends on the public HTTPS reverse proxy being available. Core stays loopback-only and needs a per-user SSH tunnel from a reachable host for remote access; the deployed Core must include its reviewer UI at /review.
-- ClawClip Core must be separately deployed and reachable on loopback at the SSH destination.
-- This is a desktop transport/UI client, not a production deployment manager or plugin installer.
-- The live Core has migrations 1–3 and serves `/review`. Sven's separate reviewer credential is provisioned and scoped to pilot project `clowy-pilot-2026-12`; login and its empty proposal-list request were verified. Core grants OpenClaw `main` only `tasks.propose.create` for this pilot. Proposal creation remains unavailable until `clawclip_propose_task` is allowlisted for `main` in the Gateway.
+Gateway and ClawClip settings, pinned host keys and Electron browser profiles are stored in separate per-product user-data directories. A first launch of either split app starts with a fresh product-specific profile; the legacy combined app's data is not shared between them.
+
+## Runtime security and limits
+
+- Remote pages run with context isolation, Node integration disabled and Electron sandboxing enabled.
+- External links open in the system browser.
+- Linux AppImages disable only Electron's SUID sandbox helper; Chromium's user-namespace sandbox remains enabled.
+- Linux x86_64 AppImages only. Tunnel mode requires the system `openssh-client` package.
+- ClawClip Core must be deployed separately. The desktop app is a human UI/transport client, not a Core or plugin deployment manager.

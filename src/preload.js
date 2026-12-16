@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("clowyDesktop", {
+  getProduct: () => ipcRenderer.invoke("app:product"),
   getConfig: () => ipcRenderer.invoke("connection:get"),
   connect: (config, password) => ipcRenderer.invoke("connection:connect", config, password),
   onHostKeyConfirmation: callback => {
