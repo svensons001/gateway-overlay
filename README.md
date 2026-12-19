@@ -25,3 +25,7 @@ This repository version is licensed under the PolyForm Noncommercial License 1.0
 
 Earlier revisions remain subject to the licenses under which they were offered. This change does not revoke rights already granted.
 <<<END_EXTERNAL_UNTRUSTED_CONTENT id="408d12da5cbd9cd0">>>
+
+## Licensing
+
+Noncommercial use is permitted under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use requires a separate written license from Sven Hotzkow. See [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md) for how to request one; commercial use is not authorized until approval is confirmed in writing.
