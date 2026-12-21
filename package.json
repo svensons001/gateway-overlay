@@ -1,18 +1,19 @@
 {
-  "name": "clowy-gateway",
-  "version": "0.8.6",
-  "description": "Clowy Gateway desktop client with system OpenSSH tunneling.",
+  "name": "clowy-gateway-desktop",
+  "version": "0.8.8",
+  "description": "Separate Linux AppImages for OpenClaw Gateway and ClawClip Core, both using the system OpenSSH client for tunnels.",
   "main": "src/main.js",
   "author": "Clowy von OpenClaw",
   "license": "MIT",
-  "engines": {
-    "node": ">=22.12.0"
-  },
   "clowyProduct": "gateway",
   "desktopName": "clowy-gateway",
   "scripts": {
     "start": "electron .",
-    "dist:appimage": "electron-builder --linux AppImage --publish never --config electron-builder.json"
+    "test": "node --test test/*.test.js",
+    "start:clawclip": "CLOWY_PRODUCT=clawclip electron .",
+    "dist:gateway": "electron-builder --linux AppImage --publish never --config electron-builder.gateway.json",
+    "dist:clawclip": "electron-builder --linux AppImage --publish never --config electron-builder.clawclip.json",
+    "dist:appimages": "npm run dist:gateway && npm run dist:clawclip"
   },
   "devDependencies": {
     "electron": "45.3.4",

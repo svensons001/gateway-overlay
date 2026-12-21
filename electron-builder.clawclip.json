@@ -1,0 +1,31 @@
+{
+  "appId": "de.sven79.clowy.clawclip",
+  "productName": "Clowy ClawClip",
+  "publish": [],
+  "extraMetadata": {
+    "clowyProduct": "clawclip",
+    "desktopName": "clowy-clawclip"
+  },
+  "directories": {
+    "output": "../../artifacts/clowy-clawclip/0.8.7"
+  },
+  "asarUnpack": [
+    "src/ssh-askpass.js"
+  ],
+  "files": [
+    "src/**/*",
+    "assets/**/*",
+    "package.json"
+  ],
+  "linux": {
+    "executableName": "clowy-clawclip",
+    "target": [
+      "AppImage"
+    ],
+    "category": "Network;WebBrowser;",
+    "icon": "assets/clowy-icon.png",
+    "synopsis": "ClawClip Core desktop client with OpenSSH tunneling",
+    "syncDesktopName": true,
+    "artifactName": "Clowy-ClawClip-${version}-${arch}.AppImage"
+  }
+}

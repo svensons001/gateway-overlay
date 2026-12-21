@@ -18,27 +18,12 @@ let gatewayPort = "";
 let corePort = 4317;
 let pendingHostKeyRequestId = "";
 
-function syncPanelControlState(panel, active) {
-  panel.querySelectorAll("input, select, textarea").forEach(control => {
-    const section = control.closest("section");
-    control.disabled = !active || Boolean(section && section.hidden);
-  });
-}
-
 function setMode(value) {
   mode = value;
-  modeTabs.forEach(tab => {
-    const selected = tab.dataset.mode === value;
-    tab.classList.toggle("selected", selected);
-    tab.setAttribute("aria-selected", String(selected));
-    tab.tabIndex = selected ? 0 : -1;
-  });
-  document.querySelector("#direct-panel").hidden = value !== "direct";
+  modeTabs.forEach(tab => tab.classList.toggle("selected", tab.dataset.mode === value));
   document.querySelector("#direct-gateway").hidden = value !== "direct" || target !== "gateway";
   document.querySelector("#direct-clawclip").hidden = value !== "direct" || target !== "clawclip";
   document.querySelector("#ssh-fields").hidden = value !== "ssh";
-  syncPanelControlState(document.querySelector("#direct-panel"), value === "direct");
-  syncPanelControlState(document.querySelector("#ssh-fields"), value === "ssh");
   if (value !== "ssh") {
     sshPassword.value = "";
     if (pendingHostKeyRequestId) {
@@ -86,20 +71,7 @@ function setProduct(product) {
   setMode(mode);
 }
 
-modeTabs.forEach((tab, index) => {
-  tab.addEventListener("click", () => setMode(tab.dataset.mode));
-  tab.addEventListener("keydown", event => {
-    let nextIndex = index;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % modeTabs.length;
-    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + modeTabs.length) % modeTabs.length;
-    else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = modeTabs.length - 1;
-    else return;
-    event.preventDefault();
-    modeTabs[nextIndex].focus();
-    setMode(modeTabs[nextIndex].dataset.mode);
-  });
-});
+modeTabs.forEach(tab => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
 
 function assign(id, value) {
   const el = document.getElementById(id);
@@ -132,23 +104,11 @@ Promise.all([window.clowyDesktop.getProduct(), window.clowyDesktop.getConfig()])
 });
 
 window.clowyDesktop.onHostKeyConfirmation(details => {
-  if (mode !== "ssh") {
-    void window.clowyDesktop.answerHostKey(details.requestId, false).catch(() => {});
-    return;
-  }
   pendingHostKeyRequestId = details.requestId;
   hostKeyFingerprint.textContent = details.fingerprint;
-  const endpoint = details.effectiveHost + ":" + details.effectivePort;
-  const enteredTarget = details.host + ":" + details.port;
-  const routeDescription = endpoint === enteredTarget
-    ? endpoint
-    : "SSH-Ziel " + enteredTarget + " → Endpunkt " + endpoint;
-  const identityDescription = details.hostKeyAlias
-    ? " HostKeyAlias: " + details.hostKeyAlias + "; Hostkey-Identität: " + details.hostKeyIdentity + "."
-    : " Hostkey-Identität: " + details.hostKeyIdentity + ".";
   hostKeyNotice.textContent = details.previousFingerprint
-    ? "Der Hostkey für " + routeDescription + identityDescription + " unterscheidet sich vom zuvor gespeicherten Wert. Nur bei erwarteter Schlüsselrotation nach unabhängiger Prüfung fortfahren. Bisher: " + details.previousFingerprint
-    : "Neuer Server-Hostkey für " + routeDescription + "." + identityDescription + " Vergleiche den Fingerprint mit einer vertrauenswürdigen Quelle.";
+    ? "Der Hostkey unterscheidet sich vom zuvor gespeicherten Wert. Nur bei erwarteter Schlüsselrotation nach unabhängiger Prüfung fortfahren. Bisher: " + details.previousFingerprint
+    : "Neuer Server-Hostkey für " + details.host + ":" + details.port + ". Vergleiche den Fingerprint mit einer vertrauenswürdigen Quelle.";
   hostKeyAccepted.checked = false;
   hostKeyRejectButton.disabled = false;
   hostKeyAcceptButton.disabled = true;
