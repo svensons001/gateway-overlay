@@ -1,0 +1,20 @@
+  • electron-builder  version=26.18.0 os=7.0.0-1024-azure
+  • Implicit publishing triggered by git tag. This behavior will be disabled in electron-builder v27. Please use --publish explicitly.  tag=v0.8.8
+  • loaded configuration  file=/home/runner/work/gateway-overlay/gateway-overlay/electron-builder.gateway.json
+  • executing @electron/rebuild  electronVersion=45.3.4 arch=x64 buildFromSource=false workspaceRoot=/home/runner/work/gateway-overlay/gateway-overlay projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=linux arch=x64 electron=45.3.4 appOutDir=release/linux-unpacked
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=/home/runner/work/gateway-overlay/gateway-overlay/release/linux-unpacked
+  • searching for node modules  pm=npm searchDir=/home/runner/work/gateway-overlay/gateway-overlay
+  • no node modules found in collection, trying next search directory  pm=npm searchDir=/home/runner/work/gateway-overlay/gateway-overlay
+  • searching for node modules  pm=traversal searchDir=/home/runner/work/gateway-overlay/gateway-overlay
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules found in collection, trying next search directory  pm=traversal searchDir=/home/runner/work/gateway-overlay/gateway-overlay
+  • no node modules returned while searching directories  searchDirectories=[""]
+  • building        target=AppImage arch=x64 file=release/Clowy-Gateway-0.8.8-x86_64.AppImage
+  • downloaded      label=appimage-12.0.1.7z progress=100%
+  • downloaded      label=7zip-linux-x64.tar.gz progress=100%
+  • building embedded block map  file=release/Clowy-Gateway-0.8.8-x86_64.AppImage
+  ⨯ GitHub Personal Access Token is not set, neither programmatically, nor using env "GH_TOKEN"
