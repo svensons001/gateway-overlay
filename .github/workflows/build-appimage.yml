@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: AppImage-Voraussetzungen (Ubuntu 24.04)
         run: sudo apt-get update && sudo apt-get install -y libfuse2
       - run: npm ci
@@ -35,6 +35,34 @@ jobs:
             tail -120 build.log 2>/dev/null || echo "kein build.log vorhanden"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build-Log als Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+      - name: Build-Log ins Repo spiegeln (bei Fehler, API-lesbar)
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [ -f build.log ] || echo "kein build.log vorhanden" > build.log
+          BR=ci/build-logs
+          if ! gh api "repos/$REPO/git/refs/heads/$BR" >/dev/null 2>&1; then
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BR" -f sha="$HEAD_SHA"
+          fi
+          FILE="ci-logs/build-$RUN_ID.log"
+          B64=$(base64 -w0 build.log)
+          EXISTING=$(gh api "repos/$REPO/contents/$FILE?ref=$BR" --jq .sha 2>/dev/null || true)
+          jq -n --arg m "ci: Build-Log Run $RUN_ID" --arg c "$B64" --arg b "$BR" --arg s "$EXISTING" \
+            '{message:$m, content:$c, branch:$b} + (if $s != "" then {sha:$s} else {} end)' \
+            | gh api -X PUT "repos/$REPO/contents/$FILE" --input -
       - uses: actions/upload-artifact@v4
         with:
           name: clowy-gateway-AppImage
