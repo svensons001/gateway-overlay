@@ -55,3 +55,12 @@ Gateway and ClawClip settings, pinned host keys and Electron browser profiles ar
 - Linux AppImages disable only Electron's SUID sandbox helper; Chromium's user-namespace sandbox remains enabled.
 - Linux x86_64 AppImages only. Tunnel mode requires the system `openssh-client` package.
 - ClawClip Core must be deployed separately. The desktop app is a human UI/transport client, not a Core or plugin deployment manager.
+
+## License
+
+Dual-licensed — choose either:
+
+- [PolyForm Noncommercial License 1.0.0](LICENSE) — free for noncommercial use; commercial use requires separate permission from the copyright holder.
+- [MIT License](LICENSE-MIT) — permissive alternative.
+
+Copyright (c) 2026 Sven Hotzkow. Dependencies retain their own licenses.
