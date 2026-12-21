@@ -17,8 +17,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: AppImage-Voraussetzungen (Ubuntu 24.04)
+        run: sudo apt-get update && sudo apt-get install -y libfuse2
       - run: npm ci
-      - run: npx electron-builder --config electron-builder.gateway.json --linux AppImage -c.directories.output=release
+      - name: AppImage bauen
+        shell: bash
+        run: |
+          set -o pipefail
+          npx electron-builder --config electron-builder.gateway.json --linux AppImage -c.directories.output=release 2>&1 | tee build.log
+      - name: Build-Log ins Job-Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## electron-builder Ausgabe (letzte 120 Zeilen)'
+            echo '```'
+            tail -120 build.log 2>/dev/null || echo "kein build.log vorhanden"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: clowy-gateway-AppImage
