@@ -1,0 +1,30 @@
+name: Build AppImage
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: ["sync/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx electron-builder --config electron-builder.gateway.json --linux AppImage -c.directories.output=release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clowy-gateway-AppImage
+          path: release/*.AppImage
+      - name: Release (nur bei Tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.AppImage
