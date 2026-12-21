@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npx electron-builder --config electron-builder.gateway.json --linux AppImage -c.directories.output=release 2>&1 | tee build.log
+          npx electron-builder --config electron-builder.gateway.json --linux AppImage --publish never -c.directories.output=release 2>&1 | tee build.log
       - name: Build-Log ins Job-Summary
         if: always()
         shell: bash
