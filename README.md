@@ -56,6 +56,10 @@ Gateway and ClawClip settings, pinned host keys and Electron browser profiles ar
 - Linux x86_64 AppImages only. Tunnel mode requires the system `openssh-client` package.
 - ClawClip Core must be deployed separately. The desktop app is a human UI/transport client, not a Core or plugin deployment manager.
 
+## Copilot issue dispatch
+
+Maintainers can inspect the repository's Actions tab to check the status of Copilot issue dispatch workflow runs.
+
 ## License
 
 Dual-licensed — choose either:
